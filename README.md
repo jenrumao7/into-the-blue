@@ -4,6 +4,30 @@ A free first-person dive in your browser, from a coral reef down to the deepest 
 
 Swim anywhere, or pick a depth and be guided down. It is a picture of diving, not training.
 
+**Dive in: https://jenrumao7.github.io/into-the-blue/**
+
+![The reef at 14 metres](reef.jpg)
+
+## What you can do
+
+- Look all the way round, swim anywhere, and go down to 10,935 metres
+- Meet over 140 kinds of animal and coral, and touch one to learn its name
+- Tap the depth to see what happens there, who lives there and who is allowed to go
+- Switch on night, rain, murky water or a current
+- Come back up to a log of your own dive
+
+## Controls
+
+| | Touch or mouse | Keyboard |
+|---|---|---|
+| Look | Drag | Left and right arrows |
+| Swim | Press and hold | Up arrow |
+| Up, down | The arrows by the depth | Space, C |
+| Look closer | Pinch or scroll | + and - |
+| Be guided | Guide me | G |
+| About this depth | Tap the depth | I |
+| Torch | The torch button | F |
+
 ## Run it
 
 It is plain HTML, CSS and JavaScript with no build step. It loads files, so it needs a small web server:
