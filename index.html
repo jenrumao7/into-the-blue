@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Into the Blue</title>
+<meta name="claude:search" content="A first-person 3D scuba dive, from a coral reef to the deepest place in the ocean. Swim freely in any direction, or pick a depth and a speed and be guided there. At every level: what happens, who lives there and who is allowed to go, with clear safety warnings. Over 140 species at the depths they live: whale sharks, bait balls, camouflaged octopus, giant squid. Choose night, rain, currents or murky water, then read a log of your own dive. Similar to an ocean explorer, underwater simulator or virtual dive.">
+<meta name="description" content="A free first-person dive in your browser, from a coral reef to the deepest place in the sea.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a5c78">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@300;400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sea" tabindex="0" role="application" aria-label="You are diving on a coral reef. Drag or use the left and right arrows to look around. Press and hold, or use the up arrow, to swim where you are looking. Space goes up and C goes down; let go and you stay at that depth. G opens the guide, which swims you to a depth you choose. I tells you about the depth you are at. Scroll, pinch, or use plus and minus to look closer. F is the torch. At 40 metres divers stop: keep going down to board a submarine, or press Y, or N to stay. At the surface, keep going up to climb out and read your dive log. Enter names what is in front of you. When a note appears, M opens it and Escape puts it away."></canvas>
+<div id="mask" aria-hidden="true"></div>
+
+<p id="name" aria-live="polite"></p>
+
+<div id="lift" role="group" aria-label="Depth" hidden>
+  <button id="up" type="button" aria-label="Go up"><svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle id="climb" cx="24" cy="24" r="22" pathLength="100"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button>
+  <button id="gauge" type="button" aria-label="About this depth"><output id="depth" aria-live="off"></output><span id="temp"></span></button>
+  <div id="under" role="img" aria-label="Sea bed"><i><b id="you"></b></i><span id="bed"></span><svg id="way" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 18.500 19 12 15.500 5.500 19z"/></svg></div>
+  <button id="down" type="button" aria-label="Go down"><svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle id="sure" cx="24" cy="24" r="22" pathLength="100"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13.5M6 12.5l6 6 6-6"/></svg></button>
+</div>
+<div id="zoom" role="group" aria-label="Zoom" hidden>
+  <button id="closer" type="button" aria-label="Look closer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 5.2 5.2M7.8 10.5h5.4M10.5 7.8v5.4"/></svg></button>
+  <button id="wider" type="button" aria-label="Look wider"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 5.2 5.2M7.8 10.5h5.4"/></svg></button>
+</div>
+
+<div id="tray" hidden>
+  <div id="swaps" role="group" aria-label="Change the dive">
+    <button type="button" data-on="night" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>Night</button>
+    <button type="button" data-on="rain" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.500a4 4 0 0 1 .3-8 5.500 5.500 0 0 1 10.400 1.300A3.500 3.500 0 0 1 17 14.500M8.500 17.500l-1 3M12.500 17.500l-1 3M16.500 17.500l-1 3"/></svg>Rain</button>
+    <button type="button" data-on="murk" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-2.500 6 2.500 9 0s6 2.500 9 0M3 13c3-2.500 6 2.500 9 0s6 2.500 9 0M3 18c3-2.500 6 2.500 9 0s6 2.500 9 0"/></svg>Murky</button>
+    <button type="button" data-on="glow" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7M12 14c-4 0-5-3-5-6M12 14c4 0 5-3 5-6M12 14V6M7 4v.01M12 2.500v.01M17 4v.01"/></svg>Glow</button>
+    <button type="button" id="flow" aria-label="Current: Natural"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11.500a2.700 2.700 0 1 0-2.600-3.400M3 12h16M3 16h8.500a2.400 2.400 0 1 1-2.300 3"/></svg><span id="flowName">Natural</span></button>
+  </div>
+  <button id="mix" type="button" aria-expanded="false" aria-controls="swaps" aria-label="Change the dive"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.500"/><path d="M9 2.500v1M9 14.500v1M2.500 9h1M4.400 4.400l.7.7M13.600 4.400l-.7.7M4.400 13.600l.7-.7M3 19.500c3-2 6 2 9 0s6 2 9 0M14 14.500c2.500-1.500 4.700 1 7-.3"/></svg></button>
+</div>
+
+<div id="slip" role="group" aria-label="Note" inert>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" pathLength="100"/></svg>
+  <button id="slipGo" type="button" aria-expanded="false" aria-controls="slipMore"><span id="slipText" aria-live="polite"></span><small id="slipSub"></small><i>More</i></button>
+  <button id="slipShut" type="button" aria-label="Put the note away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  <div id="slipMore" inert><div><p id="slipBody"></p><dl id="slipFacts"></dl><a id="slipLink" target="_blank" rel="noopener">Where this comes from</a></div></div>
+</div>
+
+<!-- warnings: an open palm is the diver's sign for stop -->
+<div id="warn" role="alert"><svg class="palm" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" class="track"/><circle id="left" cx="24" cy="24" r="22" pathLength="100"/><path d="M16.500 27V16.500a2 2 0 0 1 4 0V23m0-8.500a2 2 0 0 1 4 0V23m0-7.500a2 2 0 0 1 4 0V24m0-5a2 2 0 0 1 4 0v9.500c0 5-3 8-7.500 8-4 0-6-2-8-5.500l-3.800-6a2 2 0 0 1 3.300-2.200z"/></svg><div><strong id="warnText"></strong><span id="warnMore"></span></div><b id="clock" aria-hidden="true"></b></div>
+<section id="ask" aria-labelledby="askText" aria-describedby="askSafe" inert>
+  <h2 aria-live="polite"><span id="askText"></span></h2>
+  <p id="askSafe"></p>
+  <button id="yes" type="button">Board the submarine</button>
+</section>
+<div id="foam" aria-hidden="true"></div>
+
+<div id="guide" hidden>
+  <button id="lead" type="button" aria-expanded="false" aria-controls="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h6.500a3.500 3.500 0 0 1 0 7h-3a3.500 3.500 0 0 0 0 7H12"/><path d="m16 14.500 4 4-4 4"/><circle cx="4" cy="4.500" r="1.500"/></svg><span id="leadText">Guide me</span></button>
+  <button id="halt" type="button" aria-label="Pause the guide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="go" d="M8 5.500v13l10-6.500z"/></svg></button>
+  <form id="plan" role="group" aria-label="Choose a depth and a speed" inert onsubmit="return false">
+    <p><output id="planTo" for="dial"></output><span id="planName"></span></p>
+    <p id="planWho"></p>
+    <div id="well"><input id="dial" type="range" min="0" max="90" step="1" value="50" aria-label="How deep"><div id="marks" aria-hidden="true"></div></div>
+    <fieldset><legend class="far">How fast</legend><label><input type="radio" name="pace" value="0"><span>Slow</span></label><label><input type="radio" name="pace" value="1" checked><span>Steady</span></label><label><input type="radio" name="pace" value="2"><span>Fast</span></label></fieldset>
+    <p id="off"><button id="take" type="button">Take me there</button><button id="end" type="button" hidden>Stop guiding</button><button id="planShut" type="button">Close</button></p>
+  </form>
+</div>
+<nav id="kit" hidden>
+  <button id="torch" type="button" aria-pressed="false" aria-label="Torch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l-1.6 5v12a1 1 0 0 1-1 1H9.6a1 1 0 0 1-1-1V8z"/><path d="M8.6 8h6.8M12 11.5v2.5"/></svg></button>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+  <button id="log" type="button" aria-label="Dive log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6zM9 3.5v17"/><path d="M12 8.5h3.5M12 12h3.5"/></svg></button>
+</nav>
+
+<svg id="hint" viewBox="0 0 160 90" aria-hidden="true"><path d="M35 58q45 16 90 0"/><g><circle class="ring" cx="80" cy="48" r="15"/><circle cx="80" cy="48" r="9"/></g></svg>
+
+<button id="enter" type="button" aria-label="Into the Blue. Start the dive" disabled>
+  <span id="title">Into the Blue</span>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle id="fill" cx="32" cy="32" r="27" pathLength="100"/><path d="M32 21v22m-9-9 9 9 9-9"/></svg>
+</button>
+
+<button id="guided" type="button" disabled>Or be guided down</button>
+
+<dialog id="book" aria-labelledby="bookName">
+  <header><h2 id="bookName">Dive 1</h2><button id="shut" type="button" aria-label="Close the log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <svg id="chart" role="img" aria-label="Your depth over the dive"></svg>
+  <p id="story"></p>
+  <ul id="prints"></ul>
+  <p id="acts"><button id="again" type="button">Dive again</button><button id="stay" type="button">Back to the reef</button></p>
+  <details id="life"><summary>Everything you have met</summary><p id="tally"></p><ul id="met"></ul></details>
+  <details><summary>Questions people ask</summary><dl id="asked"></dl></details>
+  <details><summary>Credits and safety</summary>
+    <p>This is a picture of diving, not training. Learn with an instructor, and dive with a buddy.</p>
+    <p>The reef is invented. It is built from species that live in the Indo-Pacific, and its colours are a little brighter than the sea keeps them. Names link to a page about each species. How they live, their depths and habits, is written from general knowledge and simplified, and has not been checked species by species. Three of the deep animals were shaped by hand for this dive.</p>
+    <p>Turtle based on <a href="https://sketchfab.com/3d-models/sea-turtle-23dcb315dea44f5082b020b04710bd31">Sea Turtle</a> by <a href="https://sketchfab.com/Eloiart">Eloi</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted by PolyAqua, then reduced, recoloured by the water and given a new swimming motion here.</p>
+    <ul id="sources"></ul>
+    <p><a href="licences.txt">Licences</a></p>
+  </details>
+</dialog>
+
+<script src="three.min.js"></script>
+<script src="content.js"></script>
+<script src="sound.js"></script>
+<script src="water.js"></script>
+<script src="reef.js"></script>
+<script src="deep.js"></script>
+<script src="dive.js"></script>
+</body>
+</html>
