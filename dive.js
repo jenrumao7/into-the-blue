@@ -8,12 +8,14 @@ gl.autoClear=true;gl.setClearColor(0x0b5d78,1);
 const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(62,1,.06,140);cam.rotation.order='YXZ';
 
 // ---------- loading
+// a busy server may refuse a file for a moment: ask again, a little later each time, before giving up
+const again=async(f,k=0)=>{try{return await f()}catch(e){if(k>3)throw e;await new Promise(r=>setTimeout(r,500*2**k));return again(f,k+1)}};
 let life;try{
-  let n=0;const get=async f=>{const r=await fetch(f);if(!r.ok)throw 0;const rd=r.body.getReader(),bits=[];
-    for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);n+=value.length;$('fill').style.strokeDashoffset=100-Math.min(80,n/134e5*80)}return JSON.parse(await new Blob(bits).text())};
-  life=(await Promise.all(['life.json','more.json','coral.json'].map(get))).flat();
+  let n=0;const get=async f=>{const r=await fetch(f);if(!r.ok)throw 0;const rd=r.body.getReader(),bits=[];let mine=0;
+    for(;;){const{done,value}=await rd.read().catch(e=>{n-=mine;throw e});if(done)break;bits.push(value);n+=value.length;mine+=value.length;$('fill').style.strokeDashoffset=100-Math.min(80,n/134e5*80)}return JSON.parse(await new Blob(bits).text())};
+  life=(await Promise.all(['life.json','more.json','coral.json'].map(f=>again(()=>get(f))))).flat();
 }catch(e){return fail('The reef did not load. Check your connection and reload the page.')}
-const loader=new THREE.TextureLoader(), pic=(f,rep=true)=>new Promise((ok,no)=>loader.load(f,t=>{t.flipY=false;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=small?4:8;ok(t)},0,no));
+const loader=new THREE.TextureLoader(), pic=(f,rep=true)=>again(()=>new Promise((ok,no)=>loader.load(f,t=>{t.flipY=false;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=small?4:8;ok(t)},0,no)));
 const scans=life.filter(r=>r.scan).map(r=>r.id);
 const files=['caustics.webp','sand.webp','sand-n.webp','rock.webp','rock-n.webp',...scans.map(i=>'c-'+i+'.webp')];let tex;
 try{tex=await Promise.all(files.map(f=>pic(f)))}catch(e){return fail('The reef did not load. Check your connection and reload the page.')}

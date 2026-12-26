@@ -3,7 +3,8 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs');const S=__dirname+'/shots/',R=__dirname+'/../';fs.mkdirSync(S,{recursive:true});
 const T={html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',webp:'image/webp',txt:'text/plain'};
 let bad=0;const ok=(n,v,x='')=>{if(!v)bad++;console.log(v?'ok  ':'FAIL',n,x)};
-(async()=>{const srv=http.createServer((q,r)=>{const f=R+(q.url=='/'?'index.html':q.url.slice(1).split('?')[0]);fs.existsSync(f)?(r.setHeader('content-type',T[f.split('.').pop()]||''),r.end(fs.readFileSync(f))):(r.statusCode=404,r.end())}).listen(0);
+(async()=>{const shy=new Set(process.argv[3]=='g'?['/tang.webp','/coral.json','/c-maze.webp']:[]);const srv=http.createServer((q,r)=>{if(shy.delete(q.url)){r.statusCode=503;return r.end()}   // part g: a server that refuses three files the first time
+const f=R+(q.url=='/'?'index.html':q.url.slice(1).split('?')[0]);fs.existsSync(f)?(r.setHeader('content-type',T[f.split('.').pop()]||''),r.end(fs.readFileSync(f))):(r.statusCode=404,r.end())}).listen(0);
 const[mode,part]=process.argv.slice(2),ph=mode=='phone';const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage(ph?{viewport:{width:360,height:700},hasTouch:true,isMobile:true,deviceScaleFactor:1}:{viewport:{width:1100,height:620}});p.on('pageerror',e=>{ok('no page error',0,e.message)});
 // the frame loop is ours to drive: each tick() is one frame
@@ -79,6 +80,7 @@ if(part=='d'){
   await E(()=>{Dive.lead(true,18);tick(40);Dive.keys.f=1;tick(2);Dive.keys.f=0;tick(1)});ok('swim and you are in charge again',(await T('#leadText'))=='Guide me'&&!await p.isVisible('#halt'));
 }
 if(part=='g'){const T=s=>p.textContent(s);
+  ok('a server hiccup does not stop the dive',!shy.size&&!await p.isVisible('.nogl'));
   // the guide never stands still, never shakes, and on arrival says what you can do next
   const J=await E(()=>{const m=Dive.me,e=Dive.U.uEye.value,out=[];for(const s of[0,1,2]){Dive.away();Dive.lead(false);m.p.set(-9,-1.5,17);m.v.set(0,0,0);m.yaw=-.75;m.pitch=-.2;tick(1);Dive.tide=0;Dive.auto.s=s;Dive.lead(true,14);const P=[];let t=0;for(let i=0;i<60*70;i++){Dive.step(1/60);P.push([e.x,e.y,e.z,m.yaw,m.pitch]);if(!t&&Dive.auto.there)t=i/60}
     const w=[0,1,2,3,4].map(k=>{let b=0;for(let i=30;i<P.length;i++)b=Math.max(b,Math.abs(P[i][k]-2*P[i-1][k]+P[i-2][k])*1000);return+b.toFixed(2)});let still=0,run=0;for(let i=60;i<P.length;i++){const q=Math.hypot(P[i][0]-P[i-60][0],P[i][1]-P[i-60][1],P[i][2]-P[i-60][2]);run=q<.08?run+1/60:0;still=Math.max(still,run)}out.push({t,w,still})}return out});
