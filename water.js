@@ -127,22 +127,27 @@ vec3 rockSkin(vec3 q0,vec3 P,vec3 N,float r,out vec3 rn,out float pit){
     rn=normalize(rn+(vec3(0.,fx.y,fx.x)*a.x+vec3(fy.x,0.,fy.y)*a.y+vec3(fz.x,fz.y,0.)*a.z)*1.7*c);
     vec3 k3=lin(texture2D(uRock,y.zy).rgb)*a.x+lin(texture2D(uRock,y.xz).rgb)*a.y+lin(texture2D(uRock,y.xy).rgb)*a.z;k2*=mix(vec3(1.),.35+k3*3.2,c);}
   float g=dot(k,vec3(.4,.4,.2)),g2=dot(k2,vec3(.4,.4,.2));pit=smoothstep(.03,.30,g*.6+g2*.55);
-  vec3 p=P+40.;float m1=two(p*1.1),m2=two(p*2.3+11.),m3=vn3(p*15.),m4=two(p*5.+31.);
-  vec3 live=mix(vec3(.50,.40,.33),vec3(.26,.27,.17),smoothstep(.36,.60,m1+(m4-.5)*.6));                 // stone to green-brown turf
-  live=mix(live,vec3(.56,.24,.40),smoothstep(.46,.62,m2+(m3-.5)*.30)*.75);                              // pink crust
-  live=mix(live,vec3(.55,.49,.40),smoothstep(.64,.76,m4+(m3-.5)*.2)*.6);
-  live=mix(live,vec3(.72,.25,.07),smoothstep(.66,.77,two(p*4.1+70.)+(m3-.5)*.12)*.7);                   // sponge
-  return live*(.07+1.05*g+1.05*g2)*(.62+.6*m3)*mix(.32,1.08,pit);
+  // what grows on it: short brown-green turf, broken by crusts, bare lime and the odd sponge. Every edge is ragged, down to a few centimetres
+  vec3 p=P+40.;float m3=vn3(p*15.),m5=r<14.?vn3(p*47.):.5,m1=two(p*1.1),m4=two(p*5.+31.),rag=(m3-.5)*.55+(m4-.5)*.8+(m5-.5)*.35;
+  vec3 live=mix(vec3(.235,.185,.125),vec3(.105,.098,.047),smoothstep(.38,.62,m1+rag*.6));
+  live=mix(live,vec3(.19,.082,.088),smoothstep(.58,.70,two(p*2.3+11.)+rag*.42)*.75);
+  live=mix(live,vec3(.30,.265,.19),smoothstep(.60,.72,two(p*3.1+3.)+rag*.40)*.7);
+  live=mix(live,vec3(.36,.105,.035),smoothstep(.73,.79,two(p*4.1+70.)+rag*.25)*.38);
+  live*=mix(vec3(1.),k/max(g,.02),.45)*(.70+.60*m5);                                                    // the photograph keeps its own hues
+  return live*(.03+.80*g+1.0*g2)*(.45+.80*m3)*mix(.20,1.10,pit);
 }
 `;
 
 // Reef animals and plants. Each copy carries its own tint, size and phase.
 const LIFE_V = `
 attribute vec4 tint;attribute vec4 own;
-varying vec3 vP,vN,vL;varying vec4 vC;varying vec2 vUv;varying vec3 vOwn;
+varying vec3 vP,vN,vL;varying vec4 vC;varying vec2 vUv;varying vec3 vOwn,vTip;
 uniform float uT;uniform vec3 uFlow;
 void main(){
-  vec3 p=position,n=normal;vUv=uv;vC=tint;vOwn=own.xyz;vL=p;
+  vec3 p=position,n=normal;vUv=uv;vC=tint;vOwn=own.xyz;vL=p;vTip=vec3(0.);
+  #ifdef SCAN
+    vTip=pow(vec3(floor(own.w/65536.),floor(mod(own.w,65536.)/256.),mod(own.w,256.))/255.,vec3(2.2));
+  #endif
   #ifdef SWAY
     float h=clamp(p.y*1.6,0.,1.);float w=sin(uT*.95+own.w+p.x*2.)+.45*sin(uT*2.1+own.w*2.+p.z*4.);
     p.xz+=h*h*(uFlow*mat3(instanceMatrix)).xz/max(dot(instanceMatrix[0],instanceMatrix[0]),.01)*length(instanceMatrix[0].xyz)*.30;p.x+=h*h*w*SWAY*(1.+length(uFlow));p.z+=h*h*SWAY*.6*sin(uT*.8+own.w*1.7+p.x*5.);
@@ -176,7 +181,7 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*w4;
 }`;
 const LIFE_F = `
-varying vec3 vP,vN,vL;varying vec4 vC;varying vec2 vUv;varying vec3 vOwn;
+varying vec3 vP,vN,vL;varying vec4 vC;varying vec2 vUv;varying vec3 vOwn,vTip;
 uniform sampler2D uMap;
 void main(){
   vec3 base=pow(vC.rgb,vec3(2.2));float open=vC.a;
@@ -198,6 +203,24 @@ void main(){
     base*=1.-.45*smoothstep(-.03,.03,vL.y)*smoothstep(.32,.12,vL.x)*smoothstep(.15,.6,sin(vL.x*62.+vnoise(vL.xy*22.)*3.));
   #endif
   if(dot(n,v)<0.)n=-n;
+  #ifdef SCAN
+    // a museum scan of a bare skeleton, dressed again in living flesh. vC: how near a tip, how pale, how open
+    float pale=vC.g,cup=vC.a;
+    #ifdef FINE
+      {vec3 t=texture2D(uMap,vUv).rgb;pale=t.r;cup=t.g;vec3 px=dFdx(vP),py=dFdy(vP),a=cross(py,n),b=cross(n,px);float k=dot(px,a),lift=.006*smoothstep(6.,1.,r);
+       n=normalize(abs(k)*n-sign(k)*lift*(dFdx(t.b)*a+dFdy(t.b)*b));}
+    #endif
+    #ifdef AWAY
+      pale=mix(pale,.55,.6);cup=mix(cup,.62,.75);          // from here a brain coral's valleys melt into one colour
+    #endif
+    #ifdef DOME
+      base=mix(vTip*.8,vOwn,smoothstep(.35,.85,cup));open=.30+.70*cup;                              // green mouths between brown walls
+    #else
+      base=mix(vOwn,vTip,smoothstep(.80,1.,vC.r)*(.35+.65*pale));open=(.25+.75*cup)*mix(.30,1.,smoothstep(.1,.75,vC.r));   // branches grow at the tips, so the tips are pale
+    #endif
+    base*=.50+.95*pale;base*=.86+.28*vnoise(vP.xz*3.+vP.y*2.);
+    base=mix(base,vec3(.10,.085,.055)*(.6+pale),smoothstep(.35,.05,vC.r)*.7);                         // old growth near the foot is dead and overgrown
+  #else
   #ifdef POLYPS
     // close up, living coral is never smooth: tiny cups and bumps
     float near=smoothstep(4.5,.6,r);
@@ -206,13 +229,16 @@ void main(){
       base*=mix(1.,.72+.55*cup,near);}
     base*=.82+.36*vnoise(vL.xz*9.+vL.y*7.);
   #endif
+  #endif
   #ifndef CAMO
   #ifndef BANDS
+  #ifndef SCAN
   base*=vOwn;
   #endif
   #endif
+  #endif
   #ifdef CORAL
-    base=max(mix(vec3(dot(base,vec3(.3,.6,.1))),base,1.12),0.)*1.1;
+    base=max(mix(vec3(dot(base,vec3(.3,.6,.1))),base,.85),0.);base*=.72+.5*vnoise(vL.xz*38.+vL.y*31.);
   #endif
   #ifdef ROCKY
     vec3 rn;float pit;base=rockSkin(vP,vP,n,r,rn,pit)*vOwn*1.2;n=rn;open*=.45+.6*pit;
@@ -246,7 +272,7 @@ void main(){
 const BED_V = `attribute vec2 kind;varying vec3 vP,vN;varying vec2 vK;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normal;vK=kind;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const BED_F = `
 varying vec3 vP,vN;varying vec2 vK;
-uniform sampler2D uSand,uSandN,uFoot;
+uniform sampler2D uSand,uSandN,uFoot,uFar;
 void main(){
   vec3 N=normalize(vN);float r=length(uEye-vP)/uZoom;vec2 p=vP.xz;
   float edge=vK.x+(fbm(p*1.7)-.5)*.55+(vnoise(p*9.)-.5)*.16;float rock=max(smoothstep(.42,.58,edge),smoothstep(.80,.66,N.y+(vnoise(p*5.)-.5)*.12));   // sand slides off anything steep
@@ -271,7 +297,8 @@ void main(){
   // --- rock, projected from three sides so slopes don't smear
   if(rock>.001){
     vec3 rn;float pit;vec3 rc=rockSkin(vP,vP,N,r,rn,pit);
-    float dust=smoothstep(.80,.97,rn.y)*smoothstep(.55,.72,fbm(p*2.3+3.))*.6;rc=mix(rc,s*.7,dust);
+    float dust=smoothstep(.80,.97,rn.y)*smoothstep(.58,.72,fbm(p*2.3+3.))*.35;rc=mix(rc,s*.5,dust);
+    vec4 far=texture2D(uFar,p/WORLD+.5+(vec2(vnoise(p*7.),vnoise(p*7.+9.))-.5)*.004);float gone=smoothstep(9.,34.,r);rc=mix(rc,pow(far.rgb/max(far.a,.01),vec3(2.2))*(.35+.8*pit),far.a*gone*.9);   // corals too far to draw still colour the reef
     col=mix(s,rc,rock);n=normalize(mix(sandN,rn,rock));open*=mix(1.,.45+.6*pit,rock);
   }else{col=s;n=sandN;}
   open*=1.-.35*smoothstep(.25,.42,edge)*(1.-rock);

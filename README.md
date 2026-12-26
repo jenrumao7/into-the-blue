@@ -53,7 +53,7 @@ Each part also runs on its own, for example `node test/ui.js phone d`.
 - `dive.js`: the diver, the animals, the guide, the warnings and the log
 - `reef.js`, `water.js`, `deep.js`, `sound.js`: the reef, the light, the deep sea, the sound
 - `content.js`: every name, fact, warning and source
-- `life.json`, `more.json`, `*.webp`: models and textures
+- `life.json`, `more.json`, `coral.json`, `*.webp`: models and textures. The hard corals are Smithsonian scans of real specimens
 - `PRODUCT.md`: what this is for and what must stay true
 
 Credits and licences for the models and textures are in `licences.txt`.

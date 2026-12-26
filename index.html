@@ -57,7 +57,8 @@
 
 <div id="guide" hidden>
   <button id="lead" type="button" aria-expanded="false" aria-controls="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h6.500a3.500 3.500 0 0 1 0 7h-3a3.500 3.500 0 0 0 0 7H12"/><path d="m16 14.500 4 4-4 4"/><circle cx="4" cy="4.500" r="1.500"/></svg><span id="leadText">Guide me</span></button>
-  <button id="halt" type="button" aria-label="Pause the guide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="go" d="M8 5.500v13l10-6.500z"/></svg></button>
+  <button id="halt" type="button" aria-label="Pause the guide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M9 6v12M15 6v12"/><path class="go" d="M8 5.500v13l10-6.500z"/></svg><b>Carry on</b></button>
+  <div id="next" role="group" aria-label="What next" inert><button id="deeper" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13.5M6 12.5l6 6 6-6"/></svg><span>Deeper, <span id="deeperTo"></span></span></button><button id="rise" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg>Back up</button><button id="own" type="button">Swim on my own</button></div>
   <form id="plan" role="group" aria-label="Choose a depth and a speed" inert onsubmit="return false">
     <p><output id="planTo" for="dial"></output><span id="planName"></span></p>
     <p id="planWho"></p>

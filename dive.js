@@ -10,11 +10,12 @@ const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(62,1,.06,140);cam
 // ---------- loading
 let life;try{
   let n=0;const get=async f=>{const r=await fetch(f);if(!r.ok)throw 0;const rd=r.body.getReader(),bits=[];
-    for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);n+=value.length;$('fill').style.strokeDashoffset=100-Math.min(80,n/107e5*80)}return JSON.parse(await new Blob(bits).text())};
-  life=(await Promise.all(['life.json','more.json'].map(get))).flat();
+    for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);n+=value.length;$('fill').style.strokeDashoffset=100-Math.min(80,n/134e5*80)}return JSON.parse(await new Blob(bits).text())};
+  life=(await Promise.all(['life.json','more.json','coral.json'].map(get))).flat();
 }catch(e){return fail('The reef did not load. Check your connection and reload the page.')}
 const loader=new THREE.TextureLoader(), pic=(f,rep=true)=>new Promise((ok,no)=>loader.load(f,t=>{t.flipY=false;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=small?4:8;ok(t)},0,no));
-const files=['caustics.webp','sand.webp','sand-n.webp','rock.webp','rock-n.webp'];let tex;
+const scans=life.filter(r=>r.scan).map(r=>r.id);
+const files=['caustics.webp','sand.webp','sand-n.webp','rock.webp','rock-n.webp',...scans.map(i=>'c-'+i+'.webp')];let tex;
 try{tex=await Promise.all(files.map(f=>pic(f)))}catch(e){return fail('The reef did not load. Check your connection and reload the page.')}
 $('fill').style.strokeDashoffset=8;await new Promise(r=>setTimeout(r,30));
 
@@ -26,7 +27,7 @@ const mat=(v,f,d={},u={},o={})=>new THREE.ShaderMaterial({vertexShader:v,fragmen
 
 // ---------- bottom
 const {all,feet,nemo,nemo2,nemo3,nemo4,dens,sand,circle}=plantReef(small);
-const bedMat=mat(BED_V,ROCK+BED_F,{},{uSand:{value:tex[1]},uSandN:{value:tex[2]},uRock:{value:tex[3]},uRockN:{value:tex[4]},uFoot:{value:footprints(feet,small?1024:2048)}});
+const bedMat=mat(BED_V,ROCK+BED_F,{},{uSand:{value:tex[1]},uSandN:{value:tex[2]},uRock:{value:tex[3]},uRockN:{value:tex[4]},uFoot:{value:footprints(feet,small?1024:2048)},uFar:{value:farColours(feet,small?1024:2048)}});
 const beds=buildBed(GRID(small)).map(g=>{const m=new THREE.Mesh(g,bedMat);scene.add(m);return m});
 // a quick copy of the ground for swimming over
 const FN=260,FS=WORLD/FN,FH=new Float32Array((FN+1)**2);for(let j=0;j<=FN;j++)for(let i=0;i<=FN;i++)FH[i+j*(FN+1)]=ground(i*FS-WORLD/2,j*FS-WORLD/2);
@@ -48,37 +49,47 @@ const shape={};for(const r of life){
   const A={position:new THREE.BufferAttribute(p,3),normal:new THREE.BufferAttribute(raw(r.n,Int8Array),3,true),tint:new THREE.BufferAttribute(raw(r.c,Uint8Array),4,true)};
   if(r.uv)A.uv=new THREE.BufferAttribute(raw(r.uv,Uint16Array),2,true);
   const make=ix=>{const h=new THREE.BufferGeometry();for(const k in A)h.setAttribute(k,A[k]);h.setIndex(new THREE.BufferAttribute(raw(ix,Uint16Array),1));return h};
-  shape[r.id]={near:make(r.near),far:make(r.far),h:r.h,tex:r.tex,kind:r.kind};
+  shape[r.id]={near:make(r.near),mid:r.mid&&make(r.mid),far:make(r.far),dot:r.dot&&make(r.dot),h:r.h,tex:r.tex,kind:r.kind};
 }
 life=null;
 const skins={};try{await Promise.all(Object.keys(shape).filter(id=>shape[id].tex&&shape[id].kind=='swim').map(async id=>{skins[id]=await pic(shape[id].tex,false)}))}catch(e){return fail('The reef did not load. Check your connection and reload the page.')}
 function crowd(geo,m,n){const g=geo.clone();const own=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);own.setUsage(THREE.DynamicDrawUsage);g.setAttribute('own',own);const x=new THREE.InstancedMesh(g,m,n);x.instanceMatrix.setUsage(THREE.DynamicDrawUsage);x.frustumCulled=false;x.count=0;x.own=own;scene.add(x);return x}
 const put=(x,m,o)=>{const i=x.count++;m.toArray(x.instanceMatrix.array,i*16);x.own.array.set(o,i*4)};
-const done=x=>{x.instanceMatrix.needsUpdate=x.own.needsUpdate=true;x.visible=x.count>0};
+const done=x=>{x.visible=x.count>0;if(!x.count)return;x.instanceMatrix.updateRange.count=x.count*16;x.own.updateRange.count=x.count*4;x.instanceMatrix.needsUpdate=x.own.needsUpdate=true};      // send the graphics card only what is in view
 
 // ---------- everything that grows
 const plants=[];const POL={maze:0,mushroom:0,rock:0,ledge:0,fan:0,barrel:0,clam:0,urchin:0,cucumber:0,star:26,rubble:0,leather:34,honeycomb:0,bubble:0,flowerpot:0,hammer:0,xenia:0,suncoral:0,bubbletip:0,pencil:0,slug:0,shrimp:0};
 for(const id in all){const sway={fan:.10,anemone:.12,leather:.035,bubbletip:.10,xenia:.07,hammer:.05,flowerpot:.05}[id],pol=POL[id]??30;
   const stone=id=='rock'||id=='ledge',d={...(stone?{ROCKY:1}:{}),WRAP:id=='anemone'||id=='leather'?'.35':'.12',...(sway&&!calm?{SWAY:sway.toFixed(3)}:{}),...(pol?{POLYPS:pol.toFixed(1)}:{}),...(!stone&&!['urchin','pencil','star','cucumber','rubble','slug','shrimp','clam','barrel'].includes(id)?{CORAL:1}:{})};
-  const m=mat(LIFE_V,(stone?ROCK:'')+LIFE_F,d,stone?{uRock:{value:tex[3]},uRockN:{value:tex[4]}}:{},{side:THREE.DoubleSide}),n=all[id].length;
-  plants.push({id,list:all[id],near:crowd(shape[id].near,m,Math.min(n,small?12:20)),far:crowd(shape[id].far,m,n)});
+  const n=all[id].length,g=shape[id],scan=scans.indexOf(id);let m,fine,away;
+  if(scan>=0){const S={SCAN:1,CORAL:1,WRAP:'.18',...(['honeycomb','maze'].includes(id)?{DOME:1}:{})},t=tex[5+scan];t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;m=mat(LIFE_V,LIFE_F,S,{},{side:THREE.DoubleSide});away=mat(LIFE_V,LIFE_F,{...S,AWAY:1},{},{side:THREE.DoubleSide});fine=mat(LIFE_V,LIFE_F,{...S,FINE:1},{uMap:{value:t}},{side:THREE.DoubleSide})}
+  else m=fine=away=mat(LIFE_V,(stone?ROCK:'')+LIFE_F,d,stone?{uRock:{value:tex[3]},uRockN:{value:tex[4]}}:{},{side:THREE.DoubleSide});
+  // the list is kept in 5 m squares, so a whole square behind you costs one question
+  const squares=new Map();for(const o of all[id]){const k=(Math.floor(o.p.x/5)+99)*400+Math.floor(o.p.z/5)+99;let q=squares.get(k);if(!q)squares.set(k,q={p:V(0,0,0),r:0,s:0,list:[]});q.list.push(o);q.p.add(o.p);q.s=Math.max(q.s,o.s)}
+  for(const q of squares.values()){q.p.multiplyScalar(1/q.list.length);for(const o of q.list)q.r=Math.max(q.r,o.p.distanceTo(q.p)+o.r)}
+  plants.push({id,dome:['honeycomb','maze'].includes(id),list:all[id],squares:[...squares.values()],near:crowd(g.near,fine,Math.min(n,small?12:20)),mid:crowd(g.mid||g.far,['honeycomb','maze'].includes(id)?away:m,Math.min(n,small?160:320)),far:crowd(g.far,away,n),dot:crowd(g.dot,away,n)});
 }
 // what grows near a point, without asking all of it
 const BUSH=3,bush=new Map(),bushKey=(x,z)=>(Math.floor(x/BUSH)+99)*400+Math.floor(z/BUSH)+99;
 for(const s of plants)if(!['crust','rubble','mushroom','star','urchin','slug','shrimp','cucumber','pencil'].includes(s.id))for(const o of s.list){const k=bushKey(o.p.x,o.p.z);bush.has(k)||bush.set(k,[]);bush.get(k).push({p:o.p,s:o.s,id:s.id,o,y:o.p.y+o.s*shape[s.id].h*.45,r:o.s*.42})}
 const around=(x,z,fn)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const l=bush.get(bushKey(x+i*BUSH,z+j*BUSH));if(l)l.forEach(fn)}};
-const NEAR=small?2.6:5, FAR=small?27:36, look=V(0,0,-1), eye=U.uEye.value, d3=V(0,0,0), w0=V(0,0,0), sM=new THREE.Matrix4();
-function sow(cone){for(const s of plants){s.near.count=s.far.count=0;const cap=s.near.instanceMatrix.count,fine=[];
-  for(const o of s.list){d3.subVectors(o.p,eye);const r=d3.length();const lim=Math.min(FAR,(3+o.s*(small?34:46))*zoom)*reach;if(r>lim)continue;if(cone>-1&&r>2.5+o.r&&d3.dot(look)/r<cone-o.r/r)continue;
-    if(cone>-1&&(r-o.r*.6)/zoom<Math.min(NEAR,.6+o.s*7))fine.push([r,o]);else if(r>lim*.8){const q=smooth(lim,lim*.8,r);put(s.far,sM.copy(o.m).scale(w0.set(q,q,q)),[...o.t,o.w])}else put(s.far,o.m,[...o.t,o.w])}   // small things shrink into the distance, they never blink out
-  fine.sort((a,b)=>a[0]-b[0]).forEach(([,o],i)=>put(i<cap?s.near:s.far,o.m,[...o.t,o.w]));   // the closest get the finest shape
-  done(s.near);done(s.far)}}
+const FAR=small?34:46, look=V(0,0,-1), eye=U.uEye.value, d3=V(0,0,0), w0=V(0,0,0), sM=new THREE.Matrix4(), fine=[];
+const reachOf=s=>Math.min(FAR,(5+s*(small?80:110))*zoom);                                  // how far off a coral of this size is still drawn
+// four shapes: a full scan at arm's length, a lighter one across the room, then two silhouettes. cone = how wide you look; -1 = everything, for shadows
+function sow(cone){fine.length=0;for(const s of plants){s.near.count=s.mid.count=s.far.count=s.dot.count=0;const roomy=s.mid.instanceMatrix.count;
+  for(const q of s.squares){d3.subVectors(q.p,eye);const R=d3.length();if(R-q.r>reachOf(q.s)||cone>-1&&R>q.r*1.5+2&&d3.dot(look)/R<cone-q.r/R)continue;
+    for(const o of q.list){d3.subVectors(o.p,eye);const r=d3.length(),lim=reachOf(o.s);if(r>lim)continue;if(cone<0){if(o.s>.25&&r<24)put(s.far,o.m,o.own);continue}if(r>2.5+o.r&&d3.dot(look)/r<cone-o.r/r)continue;
+      const e=(r-o.r*.6)/zoom;if(e<.5+o.s*(s.dome?5.5:3.2)*reach)fine.push([e/(o.s+.15),o,s]);else if(e<o.s*9*reach&&s.mid.count<roomy)put(s.mid,o.m,o.own);
+      else if(r>lim*.7){const g=smooth(lim,lim*.7,r);put(s.dot,sM.copy(o.m).scale(w0.set(g,g,g)),o.own)}else put(e<o.s*24*reach?s.far:s.dot,o.m,o.own)}}}      // small things grow out of the distance, they never blink on
+  fine.sort((a,b)=>a[0]-b[0]);let left=small?14:32;for(const[,o,s]of fine)if(left>0&&s.near.count<s.near.instanceMatrix.count){left--;put(s.near,o.m,o.own)}else put(s.mid.count<s.mid.instanceMatrix.count?s.mid:s.far,o.m,o.own);   // whatever fills your view gets the full scan
+  for(const s of plants){done(s.near);done(s.mid);done(s.far);done(s.dot)}}
 
 // ---------- shadows of the reef on itself, redrawn as you travel
 const shT=new THREE.WebGLRenderTarget(SH,SH,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});U.uShadow.value=shT.texture;
 const shC=new THREE.OrthographicCamera(-21,21,21,-21,1,90),shM=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}),shAt=V(1e3,0,0);
 function castShadows(){
-  shAt.copy(eye);const c=V(eye.x,floorAt(eye.x,eye.z),eye.z);shC.position.copy(c).addScaledVector(sunDir,45);shC.lookAt(c);shC.updateMatrixWorld();
+  shAt.copy(eye);const c=V(eye.x,floorAt(eye.x,eye.z),eye.z),grain=42/SH;for(const i of[0,1]){const ax=V(0,0,0).setFromMatrixColumn(shC.matrixWorld,i),a=c.dot(ax);c.addScaledVector(ax,Math.round(a/grain)*grain-a)}   // whole texels only, or every edge would crawl
+  shC.position.copy(c).addScaledVector(sunDir,45);shC.lookAt(c);shC.updateMatrixWorld();
   U.uShadowM.value.multiplyMatrices(shC.projectionMatrix,shC.matrixWorldInverse);
   const hide=[sky,snow,air,sparks,soft,eggs,...(guest?[guest.mesh]:[]),...shoals.flatMap(f=>[f.near,f.far]),...fishes.flatMap(f=>[f.near,f.far])],was=hide.map(o=>o.visible);hide.forEach(o=>o.visible=false);
   sow(-1);scene.overrideMaterial=shM;gl.setClearColor(0xffffff,1);gl.setRenderTarget(shT);gl.clear();gl.render(scene,shC);gl.setRenderTarget(null);gl.setClearColor(0x0b5d78,1);scene.overrideMaterial=null;
@@ -287,7 +298,7 @@ function parade(dt,T,fall){rate=mix(rate,fall/dt,.2);if(!sub||(nextPass-=dt)>0)r
 function star(at){for(const g of dwell)if(g.k.star==at){const a=g.list[0],q=g.k.near;a.yaw=Math.atan2(right.z,right.x);a.w=0;a.p.copy(eye).addScaledVector(w1.set(fwd.x,0,fwd.z).normalize(),q).addScaledVector(right,-q*.55);a.p.y-=q*.06+fall}}
 const abyss=(()=>{const g=new THREE.PlaneGeometry(80,80,40,40);g.rotateX(-Math.PI/2);const n=g.attributes.position.count,k=new Float32Array(n*2);for(let i=0;i<n;i++)k[i*2+1]=1;g.setAttribute('kind',new THREE.BufferAttribute(k,2));const m=new THREE.Mesh(g,bedMat);m.frustumCulled=false;m.visible=false;scene.add(m);return m})();
 const mud=crowd(shape.cucumber.near,plants.find(p=>p.id=='cucumber').near.material,9);for(let i=0;i<9;i++){const a=i*2.4,r=1.6+i*.55;put(mud,sM.compose(V(Math.cos(a)*r,0,Math.sin(a)*r),new THREE.Quaternion().setFromAxisAngle(UP,a*3),V(.5,.5,.5)),[1.5,1.3,1.6,a])}mud.instanceMatrix.needsUpdate=mud.own.needsUpdate=true;mud.visible=false;
-const reefShown=on=>{beds.forEach(b=>b.visible=on);if(!on)for(const f of[...plants,...fishes,...shoals]){f.near.count=f.far.count=0;f.near.visible=f.far.visible=false}};
+const reefShown=on=>{beds.forEach(b=>b.visible=on);if(!on)for(const f of[...plants,...fishes,...shoals])for(const m of[f.near,f.mid,f.far,f.dot])if(m){m.count=0;m.visible=false}};
 
 // ---------- drifting specks and breath
 const gone={value:V(0,0,0)};                                               // how far the current has carried the water
@@ -384,7 +395,7 @@ function tides(dt){if(FLOWS[fi][1]>=0||!me.in||sub)return;nature+=dt;const t=nat
 function flowAt(p,T,out){out.set(0,0,0);if(!tide||sub)return out;const f0=floorAt(p.x,p.z),h=clamp(p.y-f0,0,9),low=mix(.3,1,smooth(.4,3,h))*(.85+.15*Math.sin(T*.41+p.x*.1));                    // slower close to the reef: that is where divers shelter
   // one wide slow turn round the island. From the middle it takes you out to the edge, then along the wall, the pinnacles or the terraces
   const x=p.x/1.25,z=p.z-14,r=Math.hypot(x,z)||1,ring=V0=>out.set(z/r,0,-x/r).multiplyScalar(V0*low*smooth(0,6,r)).addScaledVector(w0.set(x/r,0,z/r),clamp((29-r)/10,-1,.7)*V0*.6*low);
-  if(tide==1)ring(.45);else if(tide==2)ring(1.3);else if(tide==3)out.set(.35,0,1).multiplyScalar(Math.sin(T*.8)*1.75*Math.exp(p.y*.07)*(calm?.3:1));
+  if(tide==1)ring(.45);else if(tide==2)ring(1.3);else if(tide==3)out.set(.35,0,1).multiplyScalar(Math.sin(T*.8)*1.0*Math.exp(p.y*.07)*(calm?.3:1));
   else{ring(.3);const g=slope(p.x,p.z,1.5);out.y=-.7*Math.max(smooth(40,46,p.z),smooth(.9,.6,g.y),smooth(9,5,Math.hypot(p.x-HOLE[0],p.z-HOLE[1])))*smooth(.8,3,h)*smooth(46,30,-p.y)}
   return out.multiplyScalar(pull)}
 
@@ -426,7 +437,12 @@ addEventListener('keyup',e=>{const m=MOVE[e.code]||SIGN[e.key];if(m)keys[m]=0});
 const was=V(0,0,0);                                                 // where you were about a second ago: jitter against a coral is not progress
 let moved=0,wedged=0;                                                          // caught between two of them: let go, and slip past
 function bump(dt){if(sub)return;const hold=1-smooth(.5,1.4,wedged);around(me.p.x,me.p.z,o=>{const x=me.p.x-o.p.x,y=me.p.y-o.y,z=me.p.z-o.p.z,l=Math.hypot(x,y,z)||1,q=o.r+.55-l;if(q>0&&o.s>.25){const k=Math.min(q*hold*dt*6,2.5*dt)/l;me.p.x+=x*k;me.p.y+=Math.max(y,l*.35)*k;me.p.z+=z*k;const into=(me.v.x*x+me.v.y*y+me.v.z*z)/l;if(into<0&&hold>.5){me.v.x-=x/l*into*.6;me.v.y-=y/l*into*.6;me.v.z-=z/l*into*.6}}})}
-let clamber=0;const face=(w,k)=>{const a=Math.atan2(-w.x,-w.z)-me.yaw;me.yaw+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,k)};
+let clamber=0;
+// whatever turns your head for you does it like a neck: it speeds up, slows down and never snaps. Your own hand on the view is always direct
+const neck={y:0,p:0,ty:0,tp:0},face=(w,k)=>{const a=Math.atan2(-w.x,-w.z)-me.yaw;neck.ty+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,k)};
+function turnHead(dt){const k=1-Math.exp(-dt*2.5);neck.y=mix(neck.y,clamp(neck.ty/dt,-.5,.5),k);neck.p=mix(neck.p,clamp(neck.tp/dt,-.3,.3),k);if(press.id!=null)neck.y=neck.p=0;me.yaw+=neck.y*dt;me.pitch=clamp(me.pitch+neck.p*dt,-1.5,1.5);neck.ty=neck.tp=0}
+// your eyes float a moment behind your body, so a nudge from a coral or the sand reaches you as a glide
+const head=V(0,0,0),lag=V(0,0,0);function float(dt){if(head.distanceTo(me.p)>1.5||sub){head.copy(me.p);lag.copy(me.p)}else{const k=1-Math.exp(-dt*13);lag.lerp(me.p,k);head.lerp(lag,k);head.y=Math.max(head.y,floorAt(head.x,head.z)+.3)}}
 // the way deeper sometimes crosses a sill: see it coming and rise over it
 const onward=out=>{if(!deeper(me.p.x,me.p.z,out))return false;for(const q of[.8,1.8])if(floorAt(me.p.x+out.x*q,me.p.z+out.z*q)>me.p.y-.7){clamber=Math.max(clamber,1);break}if(clamber>0&&me.v.y<.2)me.v.y=.2;return true};
 // only your own fins change your depth. A wall turns you aside; it never carries you up it
@@ -449,12 +465,12 @@ function swim(dt,T){
   fwd.set(-Math.sin(me.yaw)*Math.cos(me.pitch),Math.sin(me.pitch),-Math.cos(me.yaw)*Math.cos(me.pitch));right.set(Math.cos(me.yaw),0,-Math.sin(me.yaw));
   const go=me.in?(press.swim||0)+(keys.f||0)-(keys.b||0):0,side=(keys.d||0)-(keys.a||0),up=(keys.u||0)-(keys.n||0),sx=me.p.x,sy=me.p.y,sz=me.p.z;if(keys.l||keys.r||keys.pu||keys.pd)auto.eyes=5;
   // kick, then glide: one push of the fins every two seconds or so, and the water slows you in between
-  stroke+=go?dt:-stroke;const kick=calm?1:.70+.70*Math.pow(Math.max(Math.sin(stroke*2.7+.5),0),1.4);me.v.addScaledVector(fwd,clamp(go,-1,1)*(go<0?1:2.35)*kick*dt).addScaledVector(right,side*1.1*dt);me.v.y+=up*(up<0?2.7:1.05)*dt;if(go)learn.swim+=dt;if(go&&!pinch)want=mix(want,1,1-Math.exp(-dt*1.6));        // swim off and your eyes open wide again
+  stroke+=go?dt:-stroke;const kick=calm?1:.82+.42*Math.pow(Math.max(Math.sin(stroke*2.7+.5),0),1.4);me.v.addScaledVector(fwd,clamp(go,-1,1)*(go<0?1:2.35)*kick*dt).addScaledVector(right,side*1.1*dt);me.v.y+=up*(up<0?2.7:1.05)*dt;if(go)learn.swim+=dt;if(go&&!pinch)want=mix(want,1,1-Math.exp(-dt*1.6));        // swim off and your eyes open wide again
 
   me.v.multiplyScalar(Math.exp(-dt*1.05));if(!up&&!go)me.v.y*=Math.exp(-dt*(sub?4:1.6));                        // let go and you hang where you are
   if(go||side||up)lead(false);const led=guide(dt);
   const r=Math.hypot(me.p.x,me.p.z-10);if(r>50&&!sub){const f=(r-47)*.16*dt;me.v.x-=me.p.x/r*f*3;me.v.z-=(me.p.z-10)/r*f*3}          // a gentle current brings you back
-  me.p.addScaledVector(me.v,dt);tides(dt);fall=0;flowAt(me.p,T,run);U.uFlow.value.lerp(run,1-Math.exp(-dt*.8));if(me.in&&!sub){w2.copy(U.uFlow.value);if(me.p.y-floorAt(me.p.x,me.p.z)<2.4){const n=slope(me.p.x,me.p.z,1),q=n.x*n.x+n.z*n.z,k=w2.x*n.x+w2.z*n.z;if(k<0&&q>.004){w2.x-=n.x*k/q;w2.z-=n.z*k/q}}me.p.addScaledVector(w2,dt);if(tide!=3)trip.far+=Math.min(U.uFlow.value.length(),moved)*dt;gone.value.addScaledVector(U.uFlow.value,dt)}
+  me.p.addScaledVector(me.v,dt);tides(dt);fall=0;flowAt(me.p,T,run);U.uFlow.value.lerp(run,1-Math.exp(-dt*.8));if(me.in&&!sub){w2.copy(U.uFlow.value).multiplyScalar(auto.on?.3:1);if(me.p.y-floorAt(me.p.x,me.p.z)<2.4){const n=slope(me.p.x,me.p.z,1),q=n.x*n.x+n.z*n.z,k=w2.x*n.x+w2.z*n.z;if(k<0&&q>.004){w2.x-=n.x*k/q;w2.z-=n.z*k/q}}me.p.addScaledVector(w2,dt);if(tide!=3)trip.far+=Math.min(U.uFlow.value.length(),moved)*dt;gone.value.addScaledVector(U.uFlow.value,dt)}
   // close to the reef a diver keeps to its shape: swim level and the slope takes you down, or up and over
   if(go>0&&!sub){const h=me.p.y-floorAt(me.p.x,me.p.z),sp=Math.hypot(me.v.x,me.v.z),n=1.8/Math.max(sp,.05),t=clamp((floorAt(me.p.x+me.v.x*n,me.p.z+me.v.z*n)-floorAt(me.p.x,me.p.z))/1.8,-1.1,1.1);me.p.y+=t*sp*dt*smooth(4.6,1.6,h)*(t<0?smooth(.35,.05,fwd.y):smooth(-.25,-.05,fwd.y))}
   if(sub){const was=deep,d=deep+HOLD,rate=Math.max(1.6,d*(me.v.y>0?.3:.16));me.p.y=-HOLD;deep=Math.min(deep-me.v.y*rate*dt,limit()-HOLD);if(me.v.y<-.03&&deep-was<-me.v.y*rate*dt-1e-4){fall=deep-was;me.v.y=0}if(deep<0&&!swapping)surfaceSub();deep=Math.max(deep,-2);fall=deep-was}
@@ -462,15 +478,15 @@ function swim(dt,T){
   moved=was.distanceTo(me.p);if(moved>3)was.copy(me.p);const pushed=go>0||keys.n||led?.45:U.uFlow.value.length()*.35;wedged=clamp(wedged+(pushed>.05&&!ask&&moved<pushed?dt:-dt*.8),0,2.2);was.lerp(me.p,1-Math.exp(-dt));
   // going down when you are already on the bottom: the reef leads you to where it falls away
   if(!sub&&me.in&&!ask&&(keys.n||go>0&&fwd.y<-.3)&&me.p.y<floorAt(me.p.x,me.p.z)+(clamber>0?3.75:.95)&&onward(w3)){me.v.addScaledVector(w3,dt*(keys.n?3.2:2.4));if(!follow&&(keys.n?press.id==null:1))face(w3,dt*(keys.n?.9:.5))}
-  bump(dt);if(!sub)footing(dt,sx,sy,sz,up>0||go>0&&fwd.y>.1?9:go>0||keys.n||led?1:Math.max(me.v.y,0)+.05);
+  turnHead(dt);bump(dt);if(!sub)footing(dt,sx,sy,sz,up>0||go>0&&fwd.y>.1?9:go>0||keys.n||led?1:Math.max(me.v.y,0)+.05);
   if(me.p.y>-.9){me.p.y+=(-.9-me.p.y)*Math.min(1,dt*4);if(me.v.y>0)me.v.y*=.6}
   // breathing lifts and lowers you
   const ph0=breath.phase;breath.t+=dt;breath.phase=(breath.t/breath.len)%1;const b=breath.phase;
   if(!sub){if(ph0>b)Sound.inhale(breath.len*.33);if(ph0<.44&&b>=.44)Sound.exhale(breath.len*.44);
     if(me.in&&b>.44&&b<.88)for(let n=dt*(small?170:380)*Math.sin((b-.44)/.44*3.14)*(.35+.65*Math.max(0,Math.sin(T*9)));n>0;n--)if(rnd()<n)puff()}
-  const bob=calm?0:(b<.42?smooth(0,.42,b):1-smooth(.46,1,b))*.09,surge=calm||sub?0:Math.exp(me.p.y*.09);
-  eye.set(me.p.x+Math.sin(T*.62)*.10*surge,me.p.y+bob,me.p.z+Math.sin(T*.55+1)*.13*surge);
-  cam.position.copy(eye);const rock=calm||sub?0:Math.min(1.3,U.uFlow.value.length());cam.rotation.set(me.pitch+(calm?0:Math.sin(T*.47)*.006+bob*.05+Math.sin(T*1.13)*.007*rock)/zoom,me.yaw+(calm?0:Math.sin(T*.31)*.008)/zoom,calm?0:Math.sin(T*.39)*.009-clamp(me.vy,-1,1)*.02+Math.sin(T*.83+1)*.02*rock+(go>0?Math.sin(stroke*2.7)*.007:0));
+  const bob=calm?0:(b<.42?smooth(0,.42,b):1-smooth(.46,1,b))*.05,surge=calm||sub?0:Math.exp(me.p.y*.09)*.45;float(dt);
+  eye.set(head.x+Math.sin(T*.62)*.10*surge,head.y+bob,head.z+Math.sin(T*.55+1)*.13*surge);
+  cam.position.copy(eye);const rock=calm||sub?0:Math.min(.45,U.uFlow.value.length()*.5);cam.rotation.set(me.pitch+(calm?0:Math.sin(T*.47)*.006+bob*.05+Math.sin(T*1.13)*.007*rock)/zoom,me.yaw+(calm?0:Math.sin(T*.31)*.008)/zoom,calm?0:Math.sin(T*.39)*.009-clamp(me.vy,-1,1)*.02+Math.sin(T*.83+1)*.02*rock+(go>0?Math.sin(stroke*2.7)*.004:0));
   cam.updateMatrixWorld();cam.getWorldDirection(look);
 }
 // eyes adjust to the dark, and part-way to the blue: divers judge colours better than the light alone would allow, but not perfectly (Emmerson)
@@ -549,7 +565,7 @@ function slip(x,now){if(up1&&!now){if(wait.length<2)wait.push(x);return}if(now&&
   box.style.transform='';box.classList.toggle('ring',!!x.ring);showMore(false);clearTimeout(slipT);box.classList.remove('go','gone');if(!box.classList.contains('on')){void box.offsetWidth}box.inert=false;box.classList.add('on');if(x.ring){void box.offsetWidth;box.classList.add('go')}slipT=setTimeout(away,x.ring||7000);seenAt=performance.now()}
 function away(){clearTimeout(slipT);if(!up1)return;up1=null;box.classList.remove('on','open','go');box.classList.add('gone');$('slipGo').setAttribute('aria-expanded',false);$('slipMore').inert=true;box.inert=true;if(document.activeElement==document.body)sea.focus({preventScroll:true});box.style.transform='';if(wait.length)slipT=setTimeout(()=>{const n=wait.shift();if(n&&!up1)slip(n)},900)}
 let seenAt=0;const say=(k,ring)=>{if(told[k])return;told[k]=1;trip.saw.add(k);const x=TALES[k];slip({...x,ring},ring||k=='cold')};
-$('slipGo').onclick=()=>{if(!drag)showMore(!box.classList.contains('open'))};$('slipShut').onclick=()=>{away();sea.focus({preventScroll:true})};
+$('slipGo').onclick=()=>{if(!drag){const v=!box.classList.contains('open');showMore(v);if(v&&auto.on)auto.rest=Math.max(auto.rest,14)}};$('slipShut').onclick=()=>{away();sea.focus({preventScroll:true})};
 box.addEventListener('pointerdown',e=>{if(e.target.closest('a'))return;drag=null;if(e.target.closest('#slipMore')&&$('slipMore').firstElementChild.scrollHeight>$('slipMore').firstElementChild.clientHeight+2)return;box.at={x:e.clientY,id:e.pointerId,lx:e.clientY,lt:e.timeStamp,v:0}});
 box.addEventListener('pointermove',e=>{const a=box.at;if(!a||a.id!=e.pointerId)return;const dx=e.clientY-a.x;if(!drag&&Math.abs(dx)<9)return;if(!drag){drag=1;box.setPointerCapture(e.pointerId);box.classList.add('held')}a.v=mix(a.v,(e.clientY-a.lx)/Math.max(e.timeStamp-a.lt,1),.5);a.lx=e.clientY;a.lt=e.timeStamp;box.style.transform=`translateY(${dx>0?dx:dx*.18}px)`;box.style.opacity=clamp(1.15-Math.max(dx,0)/110,0,1)});   // it rose from below, so you push it back down
 const drop=e=>{const a=box.at;box.at=null;if(!a||!drag)return;box.classList.remove('held');box.style.opacity='';if(e.type=='pointerup'&&(e.clientY-a.x>48||a.v>.4)){away();box.classList.remove('gone')}else box.style.transform='';setTimeout(()=>drag=null,0)};box.addEventListener('pointerup',drop);box.addEventListener('pointercancel',drop);
@@ -602,19 +618,21 @@ function levels(d,dt){
     $('left').style.strokeDashoffset=stop/1.8;const s=Math.ceil(stop);$('clock').textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
     if(!stop){deepest=0;Sound.pop();warn('done',...WARN.done,4)}else warn('stop',WARN.stop[0],at?WARN.stop[1]:d>7?'Come up to 5 metres.':'Go back down to 5 metres.',0)}}}
 // ---------- the guide: say how deep and how fast, and it swims you there
-const auto={on:false,to:18,s:1,rest:0,eyes:0,there:false,wait:false},PACE=[{n:'Slow',v:.6,k:.035,r:14},{n:'Steady',v:1.2,k:.06,r:9},{n:'Fast',v:2.4,k:.22,r:0}];
+const auto={on:false,to:18,s:1,rest:0,eyes:0,there:false,wait:false,turn:1,stuck:0,h:V(0,0,0)},PACE=[{n:'Slow',v:.6,k:.035,r:10},{n:'Steady',v:1.2,k:.06,r:7},{n:'Fast',v:2.4,k:.22,r:0}];
 const DIAL=[2,12,18,30,40,200,1000,4000,6000,BOTTOM],dialled=v=>{const i=Math.min(v/10|0,DIAL.length-2);const d=mix(DIAL[i],DIAL[i+1],v/10-i);return d<100?Math.round(d):d<BOTTOM?Math.round(d/10)*10:d};
-function lead(v,to){if(!v&&!auto.on)return;Object.assign(auto,{on:v,there:false,wait:false,rest:0,eyes:0});if(v){auto.to=to;if(ask)answer(false);later=0;want=1;follow=null}leading()}
-function leading(){$('leadText').textContent=auto.on?(auto.there?'At ':'To ')+metres(auto.to):'Guide me';$('halt').hidden=!auto.on||auto.there;$('halt').setAttribute('aria-label',auto.wait?'Carry on':'Pause the guide');$('halt').classList.toggle('waiting',auto.wait);$('end').hidden=!auto.on}
-function guide(dt){auto.eyes-=dt;if(!auto.on||!me.in||swapping)return false;if(auto.wait||(auto.rest-=dt)>0||box.classList.contains('open')&&auto.rest<-1.5&&!auto.there){me.v.multiplyScalar(Math.exp(-dt*3));return false}
-  if(box.classList.contains('open')&&!auto.there)away();
-  const P=PACE[auto.s],d=sub?depthNow():-me.p.y,ease=1-Math.exp(-dt*2),free=auto.eyes<0,tilt=p=>{if(free)me.pitch+=(p-me.pitch)*dt*.7};
-  if(sub){const gap=auto.to-d;if(Math.abs(gap)<.4){me.v.y=0;return arrive()}const up=gap<0,to=auto.to<=GATE.d?99:Math.abs(gap),v=Math.min(Math.max(2,d*P.k*(up?1.6:1)),to*1.4+.4);me.v.y=mix(me.v.y,(up?1:-1)*v/Math.max(1.6,d*(up?.3:.16)),ease*(auto.there?0:1));tilt(up?.12:-.12);if(free)me.yaw+=dt*.03;return true}
+function lead(v,to){if(!v&&!auto.on)return;Object.assign(auto,{on:v,there:false,wait:false,rest:0,eyes:0,stuck:0});if(v){auto.to=to;if(ask)answer(false);later=0;want=1;follow=null}leading()}
+function leading(){$('leadText').textContent=auto.on?(auto.there?'At ':'To ')+metres(auto.to):'Guide me';$('halt').hidden=!auto.on||auto.there;$('halt').setAttribute('aria-label',auto.wait?'Carry on':'Pause the guide');$('halt').classList.toggle('waiting',auto.wait);$('end').hidden=!auto.on;
+  const more=auto.there&&!plan.classList.contains('on'),d=DIAL.find(v=>v>auto.to+1);$('next').inert=!more;$('next').classList.toggle('on',more);if(auto.there){$('deeper').hidden=!d;$('deeper').dataset.to=d;$('deeperTo').textContent=d&&metres(d)}}
+function guide(dt){auto.eyes-=dt;if(!auto.on||!me.in||swapping)return false;if(auto.wait){me.v.multiplyScalar(Math.exp(-dt*3));return false}
+  // a note is read on the way: the guide slows down for it and never stands still, then puts it away and moves on
+  const reading=(auto.rest-=dt)>0;if(!reading&&box.classList.contains('open')&&!auto.there)away();
+  const P0=PACE[auto.s],slower=reading&&!auto.there?.3:1,P={v:P0.v*slower,k:P0.k*slower},d=sub?depthNow():-me.p.y,ease=1-Math.exp(-dt*2),free=auto.eyes<0,tilt=p=>{if(free)neck.tp+=(p-me.pitch)*dt*.7};
+  if(sub){const gap=auto.to-d;if(Math.abs(gap)<.4){me.v.y=0;return arrive()}const up=gap<0,to=auto.to<=GATE.d?99:Math.abs(gap),v=Math.min(Math.max(2*slower,d*P.k*(up?1.6:1)),to*1.4+.4);me.v.y=mix(me.v.y,(up?1:-1)*v/Math.max(1.6,d*(up?.3:.16)),ease*(auto.there?0:1));tilt(up?.12:-.12);if(free)neck.ty+=dt*.03;return true}
   let goal=Math.min(auto.to,GATE.d+.5);if(stop||deepest>12&&goal<3)goal=5;const gap=goal-d,room=-floorAt(me.p.x,me.p.z)-1.1;let vx=0,vz=0,vy=0;
   if(!auto.there&&gap>.35){vy=-P.v;if(room<goal){if(onward(w3)){vx=w3.x*P.v*1.25;vz=w3.z*P.v*1.25;vy=clamber>0?.4:vy*.7}}if(free&&(vx||vz))face(w3,dt*1.1);tilt(-.38)}
   else if(!auto.there&&gap<-.35){vy=Math.min(P.v,.95)*clamp(-gap,.25,1);tilt(.12)}
   else{if(!auto.there&&!stop)arrive();vy=clamp(-gap,-.3,.3);                                       // there: drift along the reef at this depth and look about
-    const x=me.p.x/1.25,z=me.p.z-14,r=Math.hypot(x,z)||1,n=slope(me.p.x,me.p.z,2);w3.set(z/r,0,-x/r);const k=w3.x*n.x+w3.z*n.z,q=n.x*n.x+n.z*n.z;if(k<0&&q>.004&&room-d<2.5){w3.x-=n.x*k/q;w3.z-=n.z*k/q}w3.normalize();const c=stop?0:.42;vx=w3.x*c;vz=w3.z*c;if(free&&c)face(w3,dt*.35);tilt(-.1)}
+    const x=me.p.x/1.25,z=me.p.z-14,r=Math.hypot(x,z)||1,n=slope(me.p.x,me.p.z,2);w3.set(z/r,0,-x/r).multiplyScalar(auto.turn);const k=w3.x*n.x+w3.z*n.z,q=n.x*n.x+n.z*n.z;if(k<0&&q>.004&&room-d<2.5){w3.x-=n.x*k/q;w3.z-=n.z*k/q}w3.normalize();w3.copy(auto.h.lerp(w3,1-Math.exp(-dt*.7)));auto.stuck=!stop&&moved<.15?auto.stuck+dt:0;if(auto.stuck>2.5){auto.turn*=-1;auto.stuck=0}const c=stop?0:.6;vx=w3.x*c;vz=w3.z*c;if(free&&c)face(w3,dt*.35);tilt(-.1)}
   me.v.x=mix(me.v.x,vx,ease);me.v.z=mix(me.v.z,vz,ease);me.v.y=mix(me.v.y,vy,ease);return !auto.there}
 function arrive(){if(!auto.there){auto.there=true;leading();slip(about(auto.to),1);showMore(true);clearTimeout(slipT);slipT=setTimeout(away,14e3)}return false}
 const warmth=d=>d<60?mix(29-d*.05,22.5-(d-COLD)*.06,smooth(COLD-.6,COLD+.6,d)):d<1000?mix(20,4,Math.log(d/60)/Math.log(1000/60)):mix(4,2,Math.min(1,(d-1000)/3000));
@@ -628,26 +646,27 @@ $('asked').append(...QUESTIONS.flatMap(q=>[el('dt',q.q),el('dd',q.a)]));
 $('sources').append(...SOURCES.map(([t,u])=>{return el('li','',link(t,u))}));
 $('enter').onclick=()=>{if(me.in)return;me.in=true;document.body.classList.add('in');$('kit').hidden=$('lift').hidden=$('zoom').hidden=$('tray').hidden=$('guide').hidden=false;hear(true);me.v.y-=.9;burst(NB*.7);breath.t=0;sea.focus({preventScroll:true});setTimeout(()=>coach(),1800)};
 // the plan: one dial for how deep, three speeds
-const dial=$('dial'),plan=$('plan');function planned(v){plan.classList.toggle('on',v);plan.inert=!v;$('lead').setAttribute('aria-expanded',v);if(v){for(const k in keys)keys[k]=0;dialling();dial.focus({preventScroll:true})}else if(plan.contains(document.activeElement)||document.activeElement==document.body)$('lead').focus({preventScroll:true})}
+const dial=$('dial'),plan=$('plan');function planned(v){plan.classList.toggle('on',v);leading();plan.inert=!v;$('lead').setAttribute('aria-expanded',v);if(v){for(const k in keys)keys[k]=0;dialling();dial.focus({preventScroll:true})}else if(plan.contains(document.activeElement)||document.activeElement==document.body)$('lead').focus({preventScroll:true})}
 function dialling(){const d=dialled(+dial.value),L=LEVELS[zoneAt(d)];$('planTo').textContent=metres(d);$('planName').textContent=L.t;$('planWho').textContent=L.go;dial.setAttribute('aria-valuetext',metres(d)+', '+L.t);dial.style.setProperty('--at',dial.value/dial.max*100+'%')}
 dial.max=(DIAL.length-1)*10;dial.oninput=dialling;$('marks').append(...DIAL.map(()=>document.createElement('i')));
 $('lead').onclick=()=>planned(!plan.classList.contains('on'));$('planShut').onclick=()=>planned(false);
 for(const q of plan.querySelectorAll('[name=pace]'))q.onchange=()=>{auto.s=+q.value};
 $('take').onclick=()=>{planned(false);away();sea.focus({preventScroll:true});lead(true,dialled(+dial.value))};$('end').onclick=()=>{planned(false);lead(false);sea.focus({preventScroll:true})};
-$('halt').onclick=()=>{auto.wait=!auto.wait;auto.rest=0;leading()};sea.addEventListener('pointerdown',()=>{if(plan.classList.contains('on'))planned(false)});
+$('halt').onclick=()=>{auto.wait=!auto.wait;auto.rest=0;leading()};$('deeper').onclick=()=>{away();lead(true,+$('deeper').dataset.to);sea.focus({preventScroll:true})};$('rise').onclick=()=>{away();lead(true,2);sea.focus({preventScroll:true})};$('own').onclick=()=>{away();lead(false);sea.focus({preventScroll:true})};
+sea.addEventListener('pointerdown',()=>{if(plan.classList.contains('on'))planned(false)});
 $('guided').onclick=()=>{$('enter').click();setTimeout(()=>planned(true),1500)};$('guided').disabled=$('enter').disabled;
 // two gestures, shown not told
 function coach(){const h=$('hint');const step=()=>{if(auto.on||plan.classList.contains('on')){h.className.baseVal='';return setTimeout(step,600)}if(learn.look<60){h.className.baseVal='on look'}else if(learn.swim<.7){h.className.baseVal='on hold'}else{h.className.baseVal='';return}setTimeout(step,300)};step()}
 
 // ---------- each frame
-let way=0,dusk=0,reach=1,ratio=Math.min(devicePixelRatio||1,small?1.5:1.75),edge=.4,sown=0,tick=0,last=0,slow=0,quick=0,shown=0,bedShown=0,sownZ=1;const sownAt=V(0,0,0),sownL=V(0,0,0);
+let way=0,dusk=0,reach=1,ratio=Math.min(devicePixelRatio||1,1.5),edge=.4,sown=0,tick=0,last=0,late=0,beats=0,pace=.016,shown=0,bedShown=0,sownZ=1;const sownAt=V(0,0,0),sownL=V(0,0,0);
 // heat-haze where warm water meets cold, and the slow swim of too much nitrogen: drawn only while there is some
 let warpT=null;const warp=new THREE.ShaderMaterial({uniforms:{uPic:{value:null},uT:U.uT,uS:{value:0},uD:{value:0}},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}',depthTest:false,
   fragmentShader:`varying vec2 q;uniform sampler2D uPic;uniform float uT,uS,uD;float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y)-.5;}
   void main(){vec2 o=uS*vec2(n(q*vec2(9.,26.)+uT*.9)+.5*n(q*vec2(24.,60.)-uT),n(q*vec2(7.,30.)-uT*.8))*.017+uD*vec2(sin(q.y*5.+uT*.8),cos(q.x*4.+uT*.6))*.011;vec2 s=(q-.5)*uD*.014,c=q+o;
     vec3 p=vec3(texture2D(uPic,c+s).r,texture2D(uPic,c).g,texture2D(uPic,c-s).b);gl_FragColor=vec4(mix(p,texture2D(uPic,c+o*1.7).rgb,uS*.35),1.);}`});
 const warpScene=new THREE.Scene(),warpQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),warp);warpQuad.frustumCulled=false;warpScene.add(warpQuad);
-function paint(d){const k=calm?.3:1,s=sub?0:Math.exp(-Math.pow((d-COLD)/.95,2))*k,n=sub?0:smooth(28,40,d)*k;warp.uniforms.uS.value=s;warp.uniforms.uD.value=n;
+function paint(d){const k=calm?.3:1,s=sub?0:Math.exp(-Math.pow((d-COLD)/.95,2))*k,n=sub?0:smooth(28,40,d)*k*.6;warp.uniforms.uS.value=s;warp.uniforms.uD.value=n;
   if(s+n<.01){gl.setRenderTarget(null);gl.render(scene,cam);return}
   const w=sea.width,h=sea.height;if(!warpT||warpT.width!=w||warpT.height!=h){if(warpT)warpT.dispose();warpT=gl.capabilities.isWebGL2&&!small?new THREE.WebGLMultisampleRenderTarget(w,h):new THREE.WebGLRenderTarget(w,h);warp.uniforms.uPic.value=warpT.texture}
   gl.setRenderTarget(warpT);gl.clear();gl.render(scene,cam);gl.setRenderTarget(null);gl.render(warpScene,cam)}
@@ -655,7 +674,7 @@ function size(){const w=innerWidth,h=innerHeight;gl.setPixelRatio(ratio);gl.setS
 function lens(){const t=Math.tan((innerWidth>innerHeight?62:74)*Math.PI/360)/zoom;U.uZoom.value=zoom;cam.fov=Math.atan(t)*360/Math.PI;cam.updateProjectionMatrix();edge=Math.cos(Math.min(Math.atan(t*Math.hypot(1,cam.aspect))+.12,3));snow.material.uniforms.uPx.value=air.material.uniforms.uPx.value=soft.material.uniforms.uPx.value=eggs.material.uniforms.uPx.value=innerHeight*ratio/(2*t);if(Math.abs(zoom/sownZ-1)>.12){sownZ=zoom;sown=0}}
 addEventListener('resize',size);size();
 function frame(now){
-  requestAnimationFrame(frame);const real=(now-last)/1000;last=now;if($('book').open)return;const dt=clamp(real,.001,.05);tick++;const T=U.uT.value=(U.uT.value+dt)%3600;
+  requestAnimationFrame(frame);const real=(now-last)/1000;last=now;if($('book').open)return;const dt=pace=mix(pace,clamp(real,.001,.05),.3);tick++;const T=U.uT.value=(U.uT.value+dt)%3600;
   swim(dt,T);see(dt,tick<3);if(!sub)live(dt,T);deepLive(dt,T,fall);parade(dt,T,fall);visit(dt,T);moments(dt,T);rise(dt,T);settle(dt);asking(dt);dusk+=env.night>.9?dt:-dusk;lay.value=smooth(25,45,dusk%240)*smooth(130,100,dusk%240);eggs.visible=lay.value>.01;const d=depthNow();if(me.in){if(!swapping)levels(d,dt);onDive(dt,d)}if(tick%9==0)notice(dt*9,now);
   if(!sub&&eye.distanceTo(shAt)>5)castShadows();
   if(!sub)if(!sown||now-sown>700||sownAt.distanceTo(eye)>.35||sownL.dot(look)<.9985){sow(edge);sown=now||1;sownAt.copy(eye);sownL.copy(look)}
@@ -664,9 +683,12 @@ function frame(now){
   if(me.in&&tick%8==0){const f=Math.round(sub?BOTTOM:-floorAt(me.p.x,me.p.z));if(f!=bedShown){bedShown=f;$('bed').textContent=f.toLocaleString('en')+' m';$('under').setAttribute('aria-label','Sea bed at '+f+' metres')}$('you').style.transform=`translateY(${(clamp(d/Math.max(f,1),0,1)*26).toFixed(1)}px)`;const has=!sub&&d<38&&!auto.on&&deeper(me.p.x,me.p.z,w1);$('way').classList.toggle('none',!has);if(has){const a=Math.atan2(w1.x,-w1.z)+me.yaw;way+=Math.atan2(Math.sin(a-way),Math.cos(a-way))*.25;$('way').style.transform=`rotate(${way.toFixed(2)}rad)`}}
   if(tick%12==0){Sound.setDepth(d,env.rain);Sound.flow(Math.min(1,U.uFlow.value.length()))}
   // keep it smooth: fewer pixels when a device falls behind
-  if(real<.25&&tick>40){if(real>.026)slow++;else if(real<.0175)quick++;if(slow+quick>90){if(slow>60){if(ratio>.75){ratio=Math.max(.75,ratio*.85);size()}else if(reach>.8)reach-=.1}slow=quick=0}}
+  if(real<.25&&tick>10){late+=real;if(++beats>=40){const t=late/beats;late=beats=0;if(t>.0235){if(ratio>.7){ratio=Math.max(.7,ratio*clamp(Math.sqrt(.0175/t),.6,.92));size()}else if(reach>.45)reach-=.15}}}      // a slow device gives up fine detail, never how far the reef can be seen; in one step to what the device can hold, most often while the start screen is still up
 }
 // one still from any place, for checking the light and the reef without waiting
-window.Dive={me,live,inView,get last(){return lastMoment},trip,openLog,tale,shots,MOMENTS,moments,kuda,deeper,most,get busy(){return busy},set busy(v){busy=v},set nextMoment(v){nextMoment=v},set nextGuest(v){nextGuest=v},ballAt,tides,invite,get guest(){return guest},visit,octo,ball,circle,desk,big,rover,partner,get raid(){return raid},say,slip,away,told,meet,flowAt,set tide(v){tide=v},set dusk(v){dusk=v},smoke,kindOf,get sureness(){return sureness},asking,scene,agents,plants,gl,U,keys,floorAt,get ratio(){return ratio},get zoom(){return zoom},get follow(){return follow},get sub(){return sub},get deep(){return deep},get ask(){return ask},get env(){return env},on,shoals,dwell,answer,star,diveSub,auto,lead,dialled,planned,get stop(){return stop},get warned(){return warned},set deepest(v){deepest=v},about,alarm,step(dt){swim(dt,U.uT.value+=dt)},setDeep(d){deep=d-HOLD},reefShown,still(x,y,z,yaw,pitch,lamp,secs=3,z1=1){zoom=want=z1;follow=null;lens();Object.assign(me,{yaw,pitch,vy:0,vp:0});me.v.set(0,0,0);torch=!!lamp;for(let i=0;i<secs*20;i++){me.p.set(x,y,z);if(sub)me.p.y=-HOLD;U.uT.value+=.05;swim(.05,U.uT.value);see(.05,true);if(!sub)live(.05,U.uT.value);moments(.05,U.uT.value);deepLive(.05,U.uT.value,0);parade(.05,U.uT.value,0);visit(.05,U.uT.value);rise(.05,U.uT.value);settle(.05)}if(!sub){castShadows();sow(edge)}paint(depthNow());return gl.info.render.triangles}};
+window.Dive={me,live,inView,get last(){return lastMoment},trip,openLog,tale,shots,MOMENTS,moments,kuda,deeper,most,get busy(){return busy},set busy(v){busy=v},set nextMoment(v){nextMoment=v},set nextGuest(v){nextGuest=v},ballAt,tides,invite,get guest(){return guest},visit,octo,ball,circle,desk,big,rover,partner,get raid(){return raid},say,slip,away,told,meet,flowAt,set tide(v){tide=v},get tideNow(){return tide},set dusk(v){dusk=v},smoke,kindOf,get sureness(){return sureness},asking,scene,agents,plants,sow,castShadows,gl,U,keys,floorAt,get ratio(){return ratio},get zoom(){return zoom},get follow(){return follow},get sub(){return sub},get deep(){return deep},get ask(){return ask},get env(){return env},on,shoals,dwell,answer,star,diveSub,auto,lead,dialled,planned,get stop(){return stop},get warned(){return warned},set deepest(v){deepest=v},about,alarm,step(dt){swim(dt,U.uT.value+=dt)},setDeep(d){deep=d-HOLD},reefShown,still(x,y,z,yaw,pitch,lamp,secs=3,z1=1){zoom=want=z1;follow=null;lens();Object.assign(me,{yaw,pitch,vy:0,vp:0});me.v.set(0,0,0);torch=!!lamp;for(let i=0;i<secs*20;i++){me.p.set(x,y,z);if(sub)me.p.y=-HOLD;U.uT.value+=.05;swim(.05,U.uT.value);see(.05,true);if(!sub)live(.05,U.uT.value);moments(.05,U.uT.value);deepLive(.05,U.uT.value,0);parade(.05,U.uT.value,0);visit(.05,U.uT.value);rise(.05,U.uT.value);settle(.05)}if(!sub){castShadows();sow(edge)}paint(depthNow());return gl.info.render.triangles}};
+// everything the dive will need goes to the graphics card now, while you wait anyway, not in the middle of a swim
+gl.compile(scene,cam);gl.compile(warpScene,cam);for(const p of gl.info.programs)p.getUniforms();
+if(small)tex.forEach(t=>gl.initTexture(t));else scene.traverse(m=>{const u=m.material&&m.material.uniforms;if(u)for(const k in u)if(u[k].value&&u[k].value.isTexture&&u[k].value.image&&!u[k].value.isRenderTargetTexture&&u[k].value!=shT.texture)gl.initTexture(u[k].value)});
 swim(.001,0);for(let i=0;i<90;i++)live(.05,U.uT.value+=.05);requestAnimationFrame(t=>{last=t;frame(t);$('fill').style.strokeDashoffset=0;$('enter').disabled=$('guided').disabled=false});
 })();

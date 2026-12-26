@@ -34,7 +34,7 @@ The reef is shown as a diver's own eyes would see it, not as a camera records it
 
 Works today:
 - Look 360 degrees by dragging; press and hold to swim; keyboard also moves. Buttons and keys go up and down. Four ways down from the shallow middle: pinnacles to the west, coral terraces to the east, a canyon and a wall to the south, and a blue hole. Every heading reaches the 40 m edge. A small arrow by the depth points to deeper water, and holding Down follows it. Letting go holds the depth: nothing but the visitor's own fins moves them up, and a wall turns them aside. Only 40 m holds the visitor and asks. From there a small submarine goes to the Challenger Deep, 10,935 m, with no further stops.
-- A guide. Choose a depth from 2 to 10,935 m and one of three speeds. It finds the way, boards the submarine, pauses at each level with its facts, and comes back with a safety stop. Looking around does not interrupt it; swimming takes over.
+- A guide. Choose a depth from 2 to 10,935 m and one of three speeds. It finds the way, boards the submarine, slows down at each level for its facts but never stands still, and comes back with a safety stop. On arrival it offers three choices: deeper, back up, or swim alone. Looking around does not interrupt it; swimming takes over.
 - Ten levels, each with what happens there, who lives there and who may go. Shown on arrival, or by tapping the depth.
 - Warnings are separate from notes: large, orange, with a double beep. Ears, narcosis, rising too fast, the safety stop with its countdown, a missed stop, strong current, down-current, and the 40 m limit.
 - Look closer, up to 9 times on an animal and 2.4 times on anything else, by pinch, mouse wheel, keys or buttons. The view follows the animal you chose, never a coral, and opens again when you swim.
@@ -72,7 +72,7 @@ Undecided:
 
 - Questions and answers with their source list: `content.js`.
 - Models, textures and required credits: `licences.txt` and the log. The turtle (CC BY 4.0) must keep its credit, licence link and note of changes.
-- Species names were checked by web search in December 2026. Each has its source link in `content.js` and in the log. Some corals are named only to genus because the model does not show more. A few pages could be read only as search extracts.
+- Species names were checked by web search in December 2026. Each has its source link in `content.js` and in the log. The hard corals are Smithsonian scans of museum specimens; some are named only to genus or family because the museum label is an old name. A few pages could be read only as search extracts.
 - Species depths, group sizes and feeding times in `content.js` (HOW) are from general knowledge and are not checked one by one.
 - Gap: a diver has not yet reviewed how each animal looks and behaves.
 - Gap: not yet tried on a real phone or graphics card, and the sound has not been checked by ear.

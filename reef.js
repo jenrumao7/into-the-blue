@@ -45,23 +45,23 @@ function slope(x,z,e=.35){const a=ground(x-e,z)-ground(x+e,z),b=ground(x,z-e)-gr
 
 // What grows where: depth range, how many tries, size in metres, how flat the ground must be, what it sits on
 const GROWS={
-  table:    {d:[2,22],  n:330,s:[.9,2.3], up:.6, flat:.55,c:['#e8b36a','#8fd0a8','#e08aa8']},
-  staghorn: {d:[2,24],  n:760,s:[.6,1.3], up:.7, flat:.45,c:['#ffcf6a','#9fb4ff','#ff9f6a','#c79bff']},
-  acropora: {d:[2,14],  n:420,s:[.45,1],  up:.6, flat:.35,c:['#ffffff','#c49bff','#8fe6c0','#ff9ac0']},
-  millepora:{d:[2,12],  n:420,s:[.35,.8], up:.4, flat:.3, c:['#ffffff','#ff8fb0','#a0e08a','#b79bff']},
-  cauliflower:{d:[2,18],n:520,s:[.25,.55],up:.3, flat:.2, c:['#ff9fb4','#ffffff','#f08ad0','#ffd27a']},
-  finger:   {d:[2,16],  n:380,s:[.35,.9], up:.5, flat:.25,c:['#ffffff','#9f9bff','#ffb0c8','#8fd8e0']},
-  nest:     {d:[4,18],  n:180,s:[.3,.55], up:.5, flat:.2, c:['#ff9fc4','#ffe680']},
-  honeycomb:{d:[3,32],  n:420,s:[.3,1.1], up:.15,flat:.1, c:['#ffffff','#b8e06a','#e0a0ff']},
-  maze:     {d:[3,32],  n:520,s:[.4,1.6], up:.2, flat:.15,c:['#ffffff','#9fe07a','#ffc07a']},
-  crust:    {d:[3,34],  n:520,s:[.5,1.5], up:0,  flat:0,  c:['#ffffff','#c08aff','#ffb09a','#7ad0c0']},
-  leather:  {d:[4,30],  n:300,s:[.35,.9], up:.6, flat:.25,c:['#ffffff','#d8d0a0']},
-  whorl:    {d:[5,32],  n:360,s:[.5,1.4], up:.4, flat:.2, c:['#ffffff','#ffb07a','#a0e08a']},
-  scroll:   {d:[5,34],  n:380,s:[.5,1.5], up:.4, flat:.2, c:['#ffffff','#ffd27a','#c0a0ff']},
-  mushroom: {d:[4,20],  n:160,s:[.14,.25],up:.2, flat:.7, c:['#ffffff','#b0c090']},
+  table:    {d:[2,22],  n:330,s:[.9,2.3], up:.6, flat:.55,c:['#7d6340/#d8c79a','#5f7350/#c4d8a4','#7a5a66/#d9bccb','#86684e/#c9b6e6']},
+  staghorn: {d:[2,24],  n:760,s:[.6,1.3], up:.7, flat:.45,c:['#a8742f/#f2dcae','#74748a/#e2e6ff','#7c5636/#ecd6b4','#806478/#e6d6ea']},
+  acropora: {d:[2,14],  n:420,s:[.45,1],  up:.6, flat:.35,c:['#84707f/#e6dcee','#6d8a54/#e4f2b4','#a8625e/#f7d0d4','#927648/#f0e2b4']},
+  millepora:{d:[2,12],  n:420,s:[.35,.8], up:.4, flat:.3, c:['#b4553c/#ffc39c','#6e8c4a/#ffb4c4','#7c5a78/#dcc0dc','#a8505f/#ffc6b6']},
+  cauliflower:{d:[2,18],n:520,s:[.25,.55],up:.3, flat:.2, c:['#b8647a/#ffc4cf','#8a6440/#e6cc9c','#7d8240/#e4e2a0','#a05c86/#f0bce0']},
+  finger:   {d:[2,16],  n:380,s:[.35,.9], up:.5, flat:.25,c:['#94703f/#b6b4ec','#8a5a62/#f4c6d0','#6b7a56/#dce8b4','#7e6888/#dccfee']},
+  nest:     {d:[4,18],  n:180,s:[.3,.55], up:.5, flat:.2, c:['#c06a80/#ffd0d8','#b89440/#fbecb0','#9c5f94/#f2c4ee']},
+  honeycomb:{d:[3,32],  n:420,s:[.3,1.1], up:.15,flat:.1, c:['#86592f/#6fb06a','#8c7438/#c9d67a','#7a4a52/#7cc0a4']},
+  maze:     {d:[3,32],  n:520,s:[.4,1.6], up:.2, flat:.15,c:['#9a6f38/#5f9a62','#8a5f56/#a4c8b8','#77703c/#b4ac68']},
+  crust:    {d:[3,34],  n:520,s:[.5,1.5], up:0,  flat:0,  c:['#8c6672/#cfb0b8','#a85c3c/#f0a878','#5f7a52/#b4d09c','#9c5068/#eca4b4']},
+  leather:  {d:[4,30],  n:300,s:[.35,.9], up:.6, flat:.25,c:['#e6dcc4','#c8bc8c','#d8c8c0']},
+  whorl:    {d:[7,32],  n:360,s:[.5,1.4], up:.4, flat:.2, c:['#8a5836/#f0d4b0','#74604c/#dccab0','#5f7c50/#d4e8b0']},
+  scroll:   {d:[5,34],  n:380,s:[.5,1.5], up:.4, flat:.2, c:['#a8604c/#f8c8b0','#6a8c58/#d8f0b8','#a07c34/#f4e09c']},
+  mushroom: {d:[4,20],  n:160,s:[.14,.25],up:.2, flat:.7, c:['#c8b490','#a8b088']},
   clam:     {d:[2,12],  n:90, s:[.16,.32],up:.2, flat:.5, c:['#ffffff','#90e0d0']},
-  fan:      {d:[9,44],  n:420,s:[.6,1.7], up:.9, flat:0,  c:['#ff9a9a','#e0a0ff','#ffb060']},
-  barrel:   {d:[8,44],  n:150,s:[.45,1.1],up:.9, flat:.3, c:['#ffffff','#c09080']},
+  fan:      {d:[9,44],  n:420,s:[.6,1.7], up:.9, flat:0,  c:['#c8604a','#a05a86','#d09040']},
+  barrel:   {d:[8,44],  n:150,s:[.45,1.1],up:.9, flat:.3, c:['#c8a090','#a87c6c']},
   rock:     {d:[2,32],  n:260,s:[.4,1.7], up:.2, flat:0,  c:['#c8a898','#a89a80','#b090a0']},
   ledge:    {d:[4,32],  n:110,s:[1.2,3.4],up:.3, flat:0,  c:['#b89a88','#a0907a']},
   urchin:   {d:[2,16],  n:140,s:[.28,.45],up:0,  flat:0,  c:['#8a8090']},
@@ -76,6 +76,8 @@ const GROWS={
   pencil:   {d:[2,12],  n:26, s:[.16,.24],up:0,  flat:0,  c:['#ffffff','#e0b0a0']}
 };
 const COL={};const col=h=>COL[h]||(COL[h]=new THREE.Color(h).convertSRGBToLinear());
+// a scanned coral wears two colours, flesh/tips (flesh/mouths on the domes); the second travels to the shader inside one number
+const packed=c=>{const h=c.clone().convertLinearToSRGB(),b=x=>Math.round(clamp(x,0,1)*255);return b(h.r)*65536+b(h.g)*256+b(h.b)};
 
 const GRID=few=>few?.5:.34;
 // height of the bottom as it is drawn, for things too small to forgive a few centimetres
@@ -85,14 +87,15 @@ function onBed(x,z,t){const u=(x+WORLD/2)/t,v=(z+WORLD/2)/t,i=Math.floor(u),j=Ma
 const LEDGY=['whorl','scroll','maze','honeycomb','staghorn','finger','leather'],PLATES=['table','staghorn','acropora','whorl','scroll','millepora'],SOFT=['fan','leather','xenia','suncoral','barrel'];
 function plantReef(few){
   const all={},feet=[],up=new THREE.Vector3(0,1,0),q=new THREE.Quaternion(),yaw=new THREE.Quaternion(),M=new THREE.Matrix4();
-  const add=(id,x,z,s,sink=.06)=>{
+  let roll=rnd;const add=(id,x,z,s,sink=.06)=>{const rnd=roll;
     const g=GROWS[id],e=Math.max(.3,s*.3),n=slope(x,z,Math.max(.25,s*.35)),y0=Math.min(ground(x,z),(ground(x+e,z)+ground(x-e,z)+ground(x,z+e)+ground(x,z-e))/4+.05),y=s<.09?onBed(x,z,GRID(few)):y0;   // sits into a peak, never above it
     q.setFromUnitVectors(up,n.clone().lerp(up,g.up).normalize());
     yaw.setFromAxisAngle(up,id=='fan'?.35+(rnd()-.5)*.7:rnd()*6.283);q.multiply(yaw);
     const k=[1,.85+rnd()*.35,1],p=new THREE.Vector3(x,y-s*sink,z);
-    const t=col(g.c[rnd()*g.c.length|0]),b=.8+rnd()*.4;
-    (all[id]=all[id]||[]).push({p,s,m:new THREE.Matrix4().compose(p,q.clone(),new THREE.Vector3(s*k[0],s*k[1],s*k[2])),t:[t.r*b,t.g*b,t.b*b],w:rnd()*6.28,r:s*.75});
-    feet.push([x,z,s*(id=='table'?.62:id=='fan'?.22:.52),id=='rubble'||id=='star'?.45:.85]);
+    const [t,tip]=g.c[rnd()*g.c.length|0].split('/').map(col),b=.8+rnd()*.4;
+    const own=new Float32Array([t.r*b,t.g*b,t.b*b,tip?packed(tip):rnd()*6.28]);if(tip)rnd();
+    (all[id]=all[id]||[]).push({p,s,own,m:new THREE.Matrix4().compose(p,q.clone(),new THREE.Vector3(s*k[0],s*k[1],s*k[2])),r:s*.75});
+    feet.push([x,z,s*(id=='table'?.62:id=='fan'?.22:.52),id=='rubble'||id=='star'?.45:.85,tip?t.clone().lerp(tip,.3):null]);
   };
   const deepWall=()=>{const k=rnd(),a=rnd()*6.283;if(k<.2){const r=HOLE[2]-2.4+rnd()*3;return[HOLE[0]+Math.cos(a)*r,HOLE[1]+Math.sin(a)*r]}   // round the blue hole
     if(k<.42){const z=4+rnd()*40;return[canyonX(z)+(rnd()<.5?-1:1)*(1.6+rnd()*3),z]}if(k<.62)return[(rnd()<.35?29.5:rnd()<.55?38:46.5)+(rnd()-.5)*6,-6+rnd()*48];if(k<.8){const t=TOWERS[rnd()*TOWERS.length|0],r=t[2]*(.5+rnd()*1.3);return[t[0]+Math.cos(a)*r,t[1]+Math.sin(a)*r]}return[(rnd()-.5)*80,44+rnd()*13]};
@@ -127,6 +130,10 @@ function plantReef(few){
   // a level patch of deeper sand where a pufferfish draws his circle
   let circle=null;for(let i=0;i<2600;i++){const x=(rnd()-.5)*60,z=16+rnd()*24,y=ground(x,z);if(y>-17||y<-25)continue;let m=0;for(let a=0;a<8;a++)m=Math.max(m,bed(x+Math.cos(a*.785)*2,z+Math.sin(a*.785)*2)[1],Math.abs(ground(x+Math.cos(a*.785)*1.2,z+Math.sin(a*.785)*1.2)-y));if(!circle||m<circle.m)circle={x,z,m}}
   bare.push([circle.x,circle.z,1.5]);
+  // thickets: on a healthy reef top there is hardly any bare rock. One kind to a patch, patches side by side. (Its own dice, so nothing else moves.)
+  {let n=0;roll=()=>h2(++n,7717);const kinds=['staghorn','millepora','cauliflower','acropora','table','finger','millepora','staghorn','honeycomb','nest','crust','maze'];
+  for(let i=0,made=0;i<9000&&made<(few?420:640);i++){const h=HEADS[roll()*HEADS.length|0],top=roll()<.55,cx=top?h[0]+(roll()-.5)*h[2]*2:(roll()-.5)*80,cz=top?h[1]+(roll()-.5)*h[2]*2:-28+roll()*30,id=kinds[roll()*kinds.length|0],g=GROWS[id],d=-ground(cx,cz);if(d>15||bed(cx,cz)[1]<.8)continue;made++;
+    for(let k=0,m=4+roll()*6;k<m;k++){const a=roll()*6.283,q=Math.sqrt(roll())*1.15,x=cx+Math.cos(a)*q,z=cz+Math.sin(a)*q,s=mix(g.s[0]*.55,g.s[1]*.8,Math.pow(roll(),1.6));if(bed(x,z)[1]>.7&&slope(x,z).y>.3)add(id,x,z,s,.08)}}roll=rnd}
   for(const id in all)if(!['anemone','bubbletip','shrimp','slug'].includes(id))all[id]=all[id].filter(o=>bare.every(([x,z,r])=>Math.hypot(o.p.x-x,o.p.z-z)>r+o.s*.45));
   // a patch of open sand for the garden eels
   let sand=null;for(let i=0;i<900;i++){const x=(rnd()-.5)*50,z=6+rnd()*26,y=ground(x,z);if(y>-14.5||y<-21)continue;let m=0;for(let a=0;a<8;a++)m=Math.max(m,bed(x+Math.cos(a*.785)*2.6,z+Math.sin(a*.785)*2.6)[1]);const v=-m*20-Math.hypot(x-4,z-17)*.1;if(!sand||v>sand.v)sand={x,z,v}}
@@ -152,4 +159,10 @@ function footprints(feet,size){
   const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d'),k=size/WORLD;x.fillStyle='#000';x.fillRect(0,0,size,size);
   for(const[a,b,r,s]of feet){const X=(a+WORLD/2)*k,Y=(b+WORLD/2)*k,R=Math.max(r*k*1.35,1.5),g=x.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,`rgba(255,255,255,${s})`);g.addColorStop(.55,`rgba(255,255,255,${s*.6})`);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(X-R,Y-R,2*R,2*R)}
   const t=new THREE.CanvasTexture(c);t.flipY=false;return t;
+}
+// The same reef from far off: every coral's colour laid on the ground, for eyes too distant to see its shape
+function farColours(feet,size){
+  const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d'),k=size/WORLD;x.fillStyle='rgba(120,100,80,0.004)';x.fillRect(0,0,size,size);
+  for(const[a,b,r,,t]of feet)if(t){const h=t.clone().convertLinearToSRGB();x.fillStyle=`rgba(${h.r*255|0},${h.g*255|0},${h.b*255|0},.85)`;x.beginPath();x.arc((a+WORLD/2)*k,(b+WORLD/2)*k,Math.max(r*k*1.15,1),0,7);x.fill()}
+  const t=new THREE.CanvasTexture(c);t.flipY=false;t.premultiplyAlpha=true;return t;
 }
