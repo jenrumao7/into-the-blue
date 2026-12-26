@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "start": "npx http-server . -c-1",
-    "test": "for k in 'desk a' 'desk b' 'desk c' 'desk d' 'desk e' 'desk m' 'phone a' 'phone b' 'phone c' 'phone d' 'phone e'; do echo \"== $k\"; node test/ui.js $k || exit 1; done"
+    "test": "for k in 'desk a' 'desk b' 'desk c' 'desk d' 'desk e' 'desk g' 'desk h' 'desk m' 'phone a' 'phone b' 'phone c' 'phone d' 'phone e' 'phone g' 'phone h'; do echo \"== $k\"; node test/ui.js $k || exit 1; done"
   },
-  "devDependencies": { "playwright": "^1.50.0" }
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
 }

@@ -1,14 +1,26 @@
 // Light under water, shared by every surface in the scene.
 // Sunlight loses red first, then green, then blue: once on the way down, and again on the way to your eye.
 // shortcut: red fades about half as fast as in the sea, so the reef stays lively; go back to .25 and .21 for a strict version.
-const KD = [.115, .046, .030];   // fading of daylight per metre of depth (red, green, blue)
-const KV = [.105, .056, .040];    // fading between a thing and your eye, per metre
+const KD = [0.115, 0.046, 0.03]; // fading of daylight per metre of depth (red, green, blue)
+const KV = [0.105, 0.056, 0.04]; // fading between a thing and your eye, per metre
+
+// The thermocline. Warm, clear, empty water lies on colder water that has come up from below. Cold does not colour water:
+// it brings food for plankton, and plankton turns it green and hazy. Deeper still there is too little light for them, and it clears to blue.
+const COLD = 22,
+  bloom = d => {
+    const s = (a, b, x) => {
+      x = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return x * x * (3 - 2 * x);
+    };
+    return s(COLD - 1.2, COLD + 1.5, d) * (1 - s(45, 120, d));
+  };
 
 const WATER = `
 precision highp float; precision highp int;
 uniform float uT, uDepth, uShadowOn, uZoom, uDeep, uDay, uRain, uMurk, uFluo; uniform vec3 uSun, uGain, uEye, uTorch, uLamp, uAim, KV;
 uniform sampler2D uCaus, uShadow; uniform mat4 uShadowM;
-const vec3 KD=vec3(${KD.map(x=>x.toFixed(3))});
+const vec3 KD=vec3(${KD.map(x => x.toFixed(3))});
+float bloom(float d){return smoothstep(${(COLD - 1.2).toFixed(1)},${(COLD + 1.5).toFixed(1)},d)*(1.-smoothstep(45.,120.,d));}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vnoise(p)*.5+vnoise(p*2.03+7.)*.27+vnoise(p*4.1+3.)*.15+vnoise(p*8.3)*.08;}
@@ -32,6 +44,9 @@ vec3 veil(vec3 v,float d){
   vec3 c=v.y<0.?mix(side,deep,smoothstep(0.,-.85,v.y)):mix(side,up,smoothstep(0.,.95,v.y));
   float g=max(dot(v,uSun),0.);
   c+=here*vec3(.10,.36,.44)*(pow(g,4.)*.42+pow(g,24.)*.6)*(1.-.85*uRain);
+  float at=d-v.y*5.;                                                              // a few metres along your line of sight, so the layer shows before you are in it
+  c*=mix(vec3(1.),vec3(.9,1.35,.86),smoothstep(11.,1.,at));                         // turquoise over pale sand
+  c*=mix(vec3(1.),vec3(.44,1.28,.52),bloom(at));                                    // green with plankton
   c=mix(c,vec3(.55,.80,.42)*dot(c,vec3(.2,.6,.3))*.95,uMurk*.8)*(1.-.35*uRain);return c*uDay;
 }
 float shadow(vec3 p){
@@ -54,7 +69,7 @@ vec3 haze(vec3 v,float r){
 }
 // everything the sun, the sky, the sand and the torch give to one point
 vec3 lightAt(vec3 p,vec3 n,float open,float wrap){
-  float d=max(uDeep-p.y,0.);vec3 w=exp(-KD*d);
+  float d=max(uDeep-p.y,0.);vec3 w=exp(-KD*d)*mix(vec3(1.),vec3(.92,1.,.70),bloom(d));
   float ns=max((dot(n,uSun)+wrap)/(1.+wrap),0.);
   vec3 sun=vec3(1.,.97,.9)*exp(-KD*d*1.05)*ns*shadow(p)*caustic(p)*1.75*exp(-d*.012);
   vec3 sky=w*mix(vec3(.07,.10,.12),vec3(.40,.47,.52),smoothstep(-1.,1.,n.y))*open;
@@ -111,7 +126,7 @@ void main(){
 }`;
 
 // Living rock: photographed stone overgrown with turf, pink coralline crust and sponge, projected from three sides
-const ROCK=`
+const ROCK = `
 uniform sampler2D uRock,uRockN;
 vec3 lin(vec3 c){return c*c;}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
