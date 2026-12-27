@@ -13,7 +13,7 @@ const POL = {
   cucumber: 0,
   star: 26,
   rubble: 0,
-  leather: 34,
+  leather: 0,
   honeycomb: 0,
   bubble: 0,
   flowerpot: 0,
@@ -25,37 +25,50 @@ const POL = {
   slug: 0,
   shrimp: 0
 };
+// polyps to the metre, for the corals whose little cups you can make out with your nose against them
+const CUPS = { table: 230, staghorn: 190, acropora: 210, millepora: 250, finger: 190, cauliflower: 420, nest: 420, crust: 460 };
 for (const id in all) {
   const sway = { fan: 0.1, anemone: 0.12, leather: 0.035, bubbletip: 0.1, xenia: 0.07, hammer: 0.05, flowerpot: 0.05 }[id],
     pol = POL[id] ?? 30;
   const stone = id == 'rock' || id == 'ledge',
     d = {
       ...(stone ? { ROCKY: 1 } : {}),
+      ...(COATS[id] ? { COAT: one(COATS[id]) } : {}),
       WRAP: id == 'anemone' || id == 'leather' ? '.35' : '.12',
+      ...(id == 'bubble' ? { SHINE: '.16' } : {}),
       ...(sway && !calm ? { SWAY: sway.toFixed(3) } : {}),
       ...(pol ? { POLYPS: pol.toFixed(1) } : {}),
-      ...(!stone && !['urchin', 'pencil', 'star', 'cucumber', 'rubble', 'slug', 'shrimp', 'clam', 'barrel'].includes(id)
+      ...(!stone &&
+      !['urchin', 'pencil', 'star', 'cucumber', 'rubble', 'slug', 'shrimp', 'clam', 'barrel', 'bubble', 'leather'].includes(id)
         ? { CORAL: 1 }
         : {})
     };
   const n = all[id].length,
     g = shape[id],
     scan = scans.indexOf(id);
-  let m, fine, away;
+  let fine, away;
   if (scan >= 0) {
     const S = { SCAN: 1, CORAL: 1, WRAP: '.18', ...(['honeycomb', 'maze'].includes(id) ? { DOME: 1 } : {}) },
       t = tex[5 + scan];
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    m = mat(LIFE_V, LIFE_F, S, {}, { side: THREE.DoubleSide });
     away = mat(LIFE_V, LIFE_F, { ...S, AWAY: 1 }, {}, { side: THREE.DoubleSide });
-    fine = mat(LIFE_V, LIFE_F, { ...S, FINE: 1 }, { uMap: { value: t } }, { side: THREE.DoubleSide });
+    fine = mat(
+      LIFE_V,
+      COAT_KIT + LIFE_F,
+      { ...S, FINE: 1, ...(CUPS[id] && !small ? { CUPS: CUPS[id].toFixed(1) } : {}) },
+      { uMap: { value: t } },
+      { side: THREE.DoubleSide }
+    );
   } else
-    m =
-      fine =
-      away =
-        mat(LIFE_V, (stone ? ROCK : '') + LIFE_F, d, stone ? { uRock: { value: tex[3] }, uRockN: { value: tex[4] } } : {}, {
-          side: THREE.DoubleSide
-        });
+    fine = away = mat(
+      LIFE_V,
+      (stone ? ROCK : '') + (COATS[id] ? COAT_KIT : '') + LIFE_F,
+      d,
+      stone ? { uRock: { value: tex[3] }, uRockN: { value: tex[4] } } : {},
+      {
+        side: THREE.DoubleSide
+      }
+    );
   // the list is kept in 5 m squares, so a whole square behind you costs one question
   const squares = new Map();
   for (const o of all[id]) {
@@ -75,8 +88,8 @@ for (const id in all) {
     dome: ['honeycomb', 'maze'].includes(id),
     list: all[id],
     squares: [...squares.values()],
-    near: crowd(g.near, fine, Math.min(n, small ? 12 : 20)),
-    mid: crowd(g.mid || g.far, ['honeycomb', 'maze'].includes(id) ? away : m, Math.min(n, small ? 160 : 320)),
+    near: crowd(g.near, fine, Math.min(n, small ? 20 : 36)),
+    mid: crowd(g.mid || g.far, fine, Math.min(n, small ? 160 : 320)),
     far: crowd(g.far, away, n),
     dot: crowd(g.dot, away, n)
   });
@@ -112,6 +125,7 @@ function sow(cone) {
   fine.length = 0;
   for (const s of plants) {
     s.near.count = s.mid.count = s.far.count = s.dot.count = 0;
+    if (s.close) s.close.count = 0;
     const roomy = s.mid.instanceMatrix.count;
     for (const q of s.squares) {
       d3.subVectors(q.p, eye);
@@ -126,7 +140,8 @@ function sow(cone) {
           if (o.s > 0.25 && r < 24) put(s.far, o.m, o.own);
           continue;
         }
-        if (r > 2.5 + o.r && d3.dot(look) / r < cone - o.r / r) continue;
+        const ahead = d3.dot(look);
+        if (ahead < -o.r || (r > 2.5 + o.r && ahead / r < cone - o.r / r)) continue; // behind you it must not use up the full scans
         const e = (r - o.r * 0.6) / zoom;
         if (e < 0.5 + o.s * (s.dome ? 5.5 : 3.2) * reach) fine.push([e / (o.s + 0.15), o, s]);
         else if (e < o.s * 9 * reach && s.mid.count < roomy) put(s.mid, o.m, o.own);
@@ -138,18 +153,34 @@ function sow(cone) {
     }
   } // small things grow out of the distance, they never blink on
   fine.sort((a, b) => a[0] - b[0]);
-  let left = small ? 14 : 32;
-  for (const [, o, s] of fine)
-    if (left > 0 && s.near.count < s.near.instanceMatrix.count) {
+  let left = small ? 24 : 60,
+    best = 8;
+  for (const [e, o, s] of fine)
+    if (s.close && best > 0 && e < 0.9 && s.close.count < s.close.instanceMatrix.count) {
+      best--;
+      put(s.close, o.m, o.own);
+    } else if (left > 0 && s.near.count < s.near.instanceMatrix.count) {
       left--;
       put(s.near, o.m, o.own);
     } else put(s.mid.count < s.mid.instanceMatrix.count ? s.mid : s.far, o.m, o.own); // whatever fills your view gets the full scan
   for (const s of plants) {
+    if (s.close) done(s.close);
     done(s.near);
     done(s.mid);
     done(s.far);
     done(s.dot);
   }
+}
+
+// the scans in full arrive while you are already swimming, one after another; phones keep to the lighter ones
+async function closeUps() {
+  if (small || (navigator.connection && navigator.connection.saveData)) return; // ten megabytes, never on a phone
+  for (const s of plants)
+    if (scans.includes(s.id))
+      try {
+        const r = await fetch('assets/models/close/' + s.id + '.json', { priority: 'low' });
+        if (r.ok) s.close = crowd(unpack(await r.json()).near, s.near.material, 4);
+      } catch (e) {} // the lighter one stays
 }
 
 // ---------- shadows of the reef on itself, redrawn as you travel

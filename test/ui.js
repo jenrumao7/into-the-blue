@@ -343,6 +343,40 @@ const ok = (n, v, x = '') => {
       return [q.state, q.p.distanceTo(s), q.o.map(v => +v.toFixed(2))];
     });
     ok('octopus flees when you crowd it', o[0] == 2 || o[1] > 0.3, JSON.stringify(o));
+    const sit = await E(() => {
+      // small flat animals against the rock as it is drawn next to you
+      const ray = new THREE.Raycaster(),
+        off = [];
+      for (const q of grounds.filter(q => q.little.length > 2).slice(0, 4)) {
+        const job = q.coarse.finer(small ? 2 : 3, q.little);
+        let r;
+        do r = job.next();
+        while (!r.done);
+        const rock = new THREE.Mesh(r.value, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+        for (const o of q.little) {
+          ray.set(o.p.clone().setY(o.p.y + 1), new THREE.Vector3(0, -1, 0));
+          const h = ray.intersectObject(rock)[0];
+          if (h) off.push(Math.abs(h.distance - 1) / o.s);
+        }
+      }
+      return [off.length, Math.max(...off)];
+    });
+    ok('starfish and slugs sit on the rock, not in it', sit[0] > 8 && sit[1] < 0.35, JSON.stringify(sit));
+    const named = await E(() => {
+      const el = document.querySelector('#name'),
+        o = { p: Dive.me.p.clone(), s: 0.2 },
+        has = () => el.classList.contains('on');
+      cam.getWorldDirection(w1);
+      const ahead = w1.clone();
+      o.p.copy(cam.position).addScaledVector(ahead, 2);
+      meet('clown', o);
+      label(performance.now());
+      const seen = has();
+      o.p.copy(cam.position).addScaledVector(ahead, -2);
+      label(performance.now());
+      return [seen, has()];
+    });
+    ok('a name stays with its animal and goes when it leaves your view', named[0] && !named[1], JSON.stringify(named));
     await E(() => {
       Dive.diveSub();
     });
@@ -471,7 +505,13 @@ const ok = (n, v, x = '') => {
       stepFrames(2);
     });
     await shot(mode[0] + '7');
-    ok('told how to climb out', /surface/.test(await p.textContent('#slipText')), (await p.textContent('#slipText')) + ' ' + (await E(() => [Dive.warned, Dive.stop, Dive.tideNow, Dive.me.p.y, Dive.trip.max].join(' '))));
+    ok(
+      'told how to climb out',
+      /surface/.test(await p.textContent('#slipText')),
+      (await p.textContent('#slipText')) +
+        ' ' +
+        (await E(() => [Dive.warned, Dive.stop, Dive.tideNow, Dive.me.p.y, Dive.trip.max].join(' ')))
+    );
     await E(() => {
       Dive.keys.u = 1;
       stepFrames(60);
@@ -795,60 +835,178 @@ const ok = (n, v, x = '') => {
     // below 40 m, the guide's controls, notes that fit what you see, pressure, and what you hear
     const T = s => p.textContent(s),
       foam = () => p.waitForTimeout(1300),
-      put = y => E(y => { const m = Dive.me; m.p.set(0, y, 24); m.v.set(0, 0, 0); m.pitch = 0; Dive.away(); stepFrames(1); }, y);
+      put = y =>
+        E(y => {
+          const m = Dive.me;
+          m.p.set(0, y, 24);
+          m.v.set(0, 0, 0);
+          m.pitch = 0;
+          Dive.away();
+          stepFrames(1);
+        }, y);
     await put(-8);
-    await E(() => { Dive.told.ears = 1; Dive.told.narc = 1; Dive.told.strong = 1; Dive.auto.s = 0; Dive.lead(true, 14); stepFrames(20); });
+    await E(() => {
+      Dive.told.ears = 1;
+      Dive.told.narc = 1;
+      Dive.told.strong = 1;
+      Dive.auto.s = 0;
+      Dive.lead(true, 14);
+      stepFrames(20);
+    });
     await p.waitForTimeout(300);
-    for (const s of ['#slower', '#faster', '#halt']) { const b = await box(s); ok('always there while guided ' + s, (await p.isVisible(s)) && b.height >= 44 && b.x + b.width <= (ph ? 360 : 1100)); }
+    for (const s of ['#slower', '#faster', '#halt']) {
+      const b = await box(s);
+      ok('always there while guided ' + s, (await p.isVisible(s)) && b.height >= 44 && b.x + b.width <= (ph ? 360 : 1100));
+    }
     ok('slowest is the end of the line', await p.isDisabled('#slower'));
     await p.click('#faster');
     ok('faster', (await E(() => Dive.auto.s)) == 1);
     await shot(mode[0] + 'h1');
-    const cx = ph ? 200 : 700, cy = ph ? 420 : 330;
-    await p.mouse.move(cx, cy); await p.mouse.down(); await p.waitForTimeout(700); await E(() => stepFrames(10)); await p.mouse.move(cx + 50, cy, { steps: 3 }); await E(() => stepFrames(5)); await p.mouse.up();
+    const cx = ph ? 200 : 700,
+      cy = ph ? 420 : 330;
+    await p.mouse.move(cx, cy);
+    await p.mouse.down();
+    await p.waitForTimeout(700);
+    await E(() => stepFrames(10));
+    await p.mouse.move(cx + 50, cy, { steps: 3 });
+    await E(() => stepFrames(5));
+    await p.mouse.up();
     ok('a finger on the water looks round, the guide goes on', (await T('#leadText')) == 'To 14 m', await T('#leadText'));
     await p.keyboard.press('p');
     ok('P pauses, and says so', (await T('#leadText')) == 'Paused');
     await p.keyboard.press('p');
     // the choice at 40 m, reached with the guide
-    await E(() => { const m = Dive.me; m.p.set(0, -38.5, 56); m.v.set(0, 0, 0); Dive.lead(true, 200); });
-    let n = 0; while (n++ < 60 && !(await E(() => { stepFrames(5); return !!Dive.ask; })));
-    ok('the guide asks at 40 m, and says it waits', (await T('#leadText')) == 'Your choice' && (await p.isVisible('#goTech')) && (await p.isVisible('#yes')), await T('#leadText'));
+    await E(() => {
+      const m = Dive.me;
+      m.p.set(0, -38.5, 56);
+      m.v.set(0, 0, 0);
+      Dive.lead(true, 200);
+    });
+    let n = 0;
+    while (
+      n++ < 60 &&
+      !(await E(() => {
+        stepFrames(5);
+        return !!Dive.ask;
+      }))
+    );
+    ok(
+      'the guide asks at 40 m, and says it waits',
+      (await T('#leadText')) == 'Your choice' && (await p.isVisible('#goTech')) && (await p.isVisible('#yes')),
+      await T('#leadText')
+    );
     await shot(mode[0] + 'h2');
     await E(() => stepFrames(400));
     ok('and waits as long as you like', await E(() => !!Dive.ask));
-    await p.click('#goTech'); await foam();
-    const y0 = await E(() => { stepFrames(20); return Dive.tech && Sound.where; });
+    await p.click('#goTech');
+    await foam();
+    const y0 = await E(() => {
+      stepFrames(20);
+      return Dive.tech && Sound.where;
+    });
     ok('a technical diver breathes from a loop', y0 == 'loop');
-    n = 0; while (n++ < 90 && !(await E(() => { stepFrames(20); return Dive.auto.there; })));
+    n = 0;
+    while (
+      n++ < 90 &&
+      !(await E(() => {
+        stepFrames(20);
+        return Dive.auto.there;
+      }))
+    );
     ok('the guide goes on to 200 m', (await T('#depth')) == '200 m', await T('#depth'));
     ok('pressure is on the gauge', (await T('#bar')) == '21 bar', await T('#bar'));
     await shot(mode[0] + 'h3');
-    await E(() => { Dive.lead(false); Dive.setDeep(299.3); Dive.keys.n = 1; stepFrames(12); });
-    const g = await E(() => { Dive.keys.n = 0; return [!!Dive.ask, document.querySelector('#depth').textContent]; });
+    await E(() => {
+      Dive.lead(false);
+      Dive.setDeep(299.3);
+      Dive.keys.n = 1;
+      stepFrames(12);
+    });
+    const g = await E(() => {
+      Dive.keys.n = 0;
+      return [!!Dive.ask, document.querySelector('#depth').textContent];
+    });
     ok('at 300 m only the submarine goes on', g[0] && !(await p.isVisible('#goTech')) && (await p.isVisible('#yes')), g.join(' '));
-    await p.waitForTimeout(300); await shot(mode[0] + 'h4');
-    await p.click('#yes'); await foam();
-    const cab = await E(() => { stepFrames(3); return [Dive.sub, Dive.tech, Sound.where, Sound.self.gain.value]; });
+    await p.waitForTimeout(300);
+    await shot(mode[0] + 'h4');
+    await p.click('#yes');
+    await foam();
+    const cab = await E(() => {
+      stepFrames(3);
+      return [Dive.sub, Dive.tech, Sound.where, Sound.self.gain.value];
+    });
     await p.waitForTimeout(1200);
-    ok('aboard: no breathing, no bubbles', cab[0] && !cab[1] && cab[2] == 'cabin' && (await E(() => Sound.self.gain.value)) < 0.02, cab.join(' '));
-    const pop = await E(() => { for (let i = 0; i < 200; i++) stepFrames(1); return Dive.breath(); });
+    ok(
+      'aboard: no breathing, no bubbles',
+      cab[0] && !cab[1] && cab[2] == 'cabin' && (await E(() => Sound.self.gain.value)) < 0.02,
+      cab.join(' ')
+    );
+    const pop = await E(() => {
+      for (let i = 0; i < 200; i++) stepFrames(1);
+      return Dive.breath();
+    });
     ok('no bubbles rise past the window', pop == 0, pop);
-    await E(() => { Dive.setDeep(41); Dive.keys.u = 1; stepFrames(8); Dive.keys.u = 0; }); await foam();
-    ok('back on the reef on open circuit', await E(() => { stepFrames(2); return !Dive.sub && !Dive.tech && Sound.where == 'reef'; }));
+    await E(() => {
+      Dive.setDeep(41);
+      Dive.keys.u = 1;
+      stepFrames(8);
+      Dive.keys.u = 0;
+    });
+    await foam();
+    ok(
+      'back on the reef on open circuit',
+      await E(() => {
+        stepFrames(2);
+        return !Dive.sub && !Dive.tech && Sound.where == 'reef';
+      })
+    );
     // notes
     const st = await E(() => {
-      const m = Dive.me; Dive.away(); m.p.set(0, -10, 24); m.v.set(0, 0, 0); m.yaw = 0; m.pitch = 0; stepFrames(2);
-      const f = { p: m.p.clone() }; f.p.z -= 4;
-      Dive.meet('clown', f, true); const up = !!Dive.up1; const far = performance.now() + 9e3;
-      Dive.stale(far); const stays = !!Dive.up1; f.p.z += 9; Dive.stale(far); return [up, stays, !!Dive.up1];
+      const m = Dive.me;
+      Dive.away();
+      m.p.set(0, -10, 24);
+      m.v.set(0, 0, 0);
+      m.yaw = 0;
+      m.pitch = 0;
+      stepFrames(2);
+      const f = { p: m.p.clone() };
+      f.p.z -= 4;
+      Dive.meet('clown', f, true);
+      const up = !!Dive.up1;
+      const far = performance.now() + 9e3;
+      Dive.stale(far);
+      const stays = !!Dive.up1;
+      f.p.z += 9;
+      Dive.stale(far);
+      return [up, stays, !!Dive.up1];
     });
     ok('a note leaves with the animal it is about', st[0] && st[1] && !st[2], st.join(' '));
-    const q = await E(() => { Dive.away(); Dive.told.breath = 0; Dive.say('breath'); const first = Dive.told.breath; return first; });
+    const q = await E(() => {
+      Dive.away();
+      Dive.told.breath = 0;
+      Dive.say('breath');
+      const first = Dive.told.breath;
+      return first;
+    });
     ok('a note right after another is left unsaid, not saved for later', !q);
     // pressure in every level, against the UNESCO figure of 1,000 bar at 9,713 m
-    const pr = await E(() => [Dive.bars(0), Dive.bars(10), Dive.bars(40), Dive.bars(9713), [2, 12, 18, 30, 40, 100, 200, 1000, 4000, 6000, 10935].map(d => { const a = Dive.about(d); return /bar of pressure/.test(a.s) && a.facts[0][0] == 'Pressure' && !/undefined/.test(a.facts[0][1]); }).every(Boolean)]);
-    ok('pressure at every level', pr[0] == '1.0 bar' && pr[1] == '2.0 bar' && pr[2] == '5.0 bar' && /^1,0[01]0 bar$/.test(pr[3]) && pr[4], pr.join(' | '));
+    const pr = await E(() => [
+      Dive.bars(0),
+      Dive.bars(10),
+      Dive.bars(40),
+      Dive.bars(9713),
+      [2, 12, 18, 30, 40, 100, 200, 1000, 4000, 6000, 10935]
+        .map(d => {
+          const a = Dive.about(d);
+          return /bar of pressure/.test(a.s) && a.facts[0][0] == 'Pressure' && !/undefined/.test(a.facts[0][1]);
+        })
+        .every(Boolean)
+    ]);
+    ok(
+      'pressure at every level',
+      pr[0] == '1.0 bar' && pr[1] == '2.0 bar' && pr[2] == '5.0 bar' && /^1,0[01]0 bar$/.test(pr[3]) && pr[4],
+      pr.join(' | ')
+    );
   }
   if (part == 'e') {
     await p.keyboard.press('Escape');

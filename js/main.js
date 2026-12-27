@@ -21,6 +21,7 @@ const PARTS = [
   'world/light',
   'world/seabed',
   'world/models',
+  'world/coats',
   'world/plants',
   'life/animals',
   'life/schools',

@@ -7,7 +7,7 @@ const raw = (s, T) => {
   return new T(u.buffer);
 };
 const shape = {};
-for (const r of life) {
+function unpack(r) {
   const q = raw(r.p, Int16Array),
     p = new Float32Array(q.length);
   for (let i = 0; i < q.length; i++) p[i] = (q[i] / 32767) * r.size;
@@ -23,16 +23,17 @@ for (const r of life) {
     h.setIndex(new THREE.BufferAttribute(raw(ix, Uint16Array), 1));
     return h;
   };
-  shape[r.id] = {
+  return {
     near: make(r.near),
     mid: r.mid && make(r.mid),
-    far: make(r.far),
+    far: r.far && make(r.far),
     dot: r.dot && make(r.dot),
     h: r.h,
     tex: r.tex,
     kind: r.kind
   };
 }
+for (const r of life) shape[r.id] = unpack(r);
 life = null;
 function crowd(geo, m, n) {
   const g = geo.clone();

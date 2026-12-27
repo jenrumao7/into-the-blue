@@ -36,3 +36,36 @@ Thumb icon: Lucide, https://lucide.dev, ISC licence.
 More animals, from the galleries bundled with PolyAqua: Aqua Sea models by Henry Luo (MIT); aquarium fish by nachat (CC0); World Fish GLB by codepawl (CC0). Reduced, and the whale shark reshaped and given a new pattern, for this page.
 Jelly, siphonophore and dumbo octopus: made for this page.
 Hard corals (assets/models/coral.json, assets/corals): 3D scans of dried museum specimens, Smithsonian Institution, National Museum of Natural History, Smithsonian Open Access, CC0, https://3d.si.edu/corals. Cut from their stands, reduced, and given living colours here. Museum labels: Madrepora cytherea, M. formosa, M. valida, M. surculosa, M. humilis; Pocillopora grandis, P. damicornis caespitosa; Astraea (Fissicella) favistella; Goniastrea favulus; Montipora danae; Leptoseris gardineri; Merulina rigida.
+
+Skins of 28 fish (assets/fish): cut from photographs shared on iNaturalist, from its open data set. Changes to each: cut out of its background, turned and straightened to a side view, colours balanced for the light of this page, and wrapped round a new body.
+The photographers below share theirs under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/:
+  convict.webp: Don Loarie, https://www.inaturalist.org/photos/29421960
+  clark.webp: desertnaturalist, https://www.inaturalist.org/photos/228179456
+  raccoon.webp: jeyre, https://www.inaturalist.org/photos/122840617
+  picasso.webp: Paul Prior, https://www.inaturalist.org/photos/63881575
+  tomato.webp: Ioannis Magouras, https://www.inaturalist.org/photos/259812206
+  sixline.webp: Dan Schofield, https://www.inaturalist.org/photos/123727110
+  tusk.webp: Pauline Walsh Jacobson, https://www.inaturalist.org/photos/178805762
+  copperband.webp: Nicola Crockford, https://www.inaturalist.org/photos/429795846
+  klein.webp: Dan Schofield, https://www.inaturalist.org/photos/42756510
+  saddle.webp: Logan Jones, https://www.inaturalist.org/photos/277745492
+  naso.webp: Don Loarie, https://www.inaturalist.org/photos/29816861
+  longhawk.webp: Dan Schofield, https://www.inaturalist.org/photos/86866028
+  blenny.webp: portioid, https://www.inaturalist.org/photos/339649207
+  sailfin.webp: Don Loarie, https://www.inaturalist.org/photos/29716930
+  lemonpeel.webp: Roger Rittmaster, https://www.inaturalist.org/photos/32922319
+  foxface.webp: Ioannis Magouras, https://www.inaturalist.org/photos/250923874
+  powder.webp: Darren Obbard, https://www.inaturalist.org/photos/261420584
+  domino.webp: desertnaturalist, https://www.inaturalist.org/photos/44091670
+  lyretail.webp: Rafael Medina, https://www.inaturalist.org/photos/2041873
+  melanurus.webp: Oscar Dove, https://www.inaturalist.org/photos/385373837
+  cowfish.webp: Dan Schofield, https://www.inaturalist.org/photos/49577852
+  pajama.webp: Pauline Walsh Jacobson, https://www.inaturalist.org/photos/280054788
+  blueface.webp: Ioannis Magouras, https://www.inaturalist.org/photos/250147365
+  maroon.webp: Dan Schofield, https://www.inaturalist.org/photos/85966867
+  skunk.webp: 呂一起 (Lyu yi-chi), https://www.inaturalist.org/photos/81385902
+  kuda.webp: rashidchan, https://www.inaturalist.org/photos/508243014
+  flame.webp: the lemonpeel photograph by Roger Rittmaster again, recoloured
+CC0: humbug.webp, Jean-Paul Boerekamps, https://www.inaturalist.org/photos/244511419
+azure.webp is the PolyAqua damsel skin, recoloured.
+Giant clam, anemone, bubble coral, hammer coral, leather coral, sea fan and barrel sponge: made for this page.

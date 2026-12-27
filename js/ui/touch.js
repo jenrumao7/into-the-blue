@@ -47,7 +47,6 @@ function meet(id, o, unasked) {
   held = o;
   heldT = performance.now();
   name.textContent = LIFE[id][0];
-  name.classList.add('on');
   const first = !met.has(id);
   if (first) met.set(id, Math.max(1, Math.round(depthNow())));
   if (!trip.met.has(id)) {
@@ -80,22 +79,20 @@ function touch(x, y, wide) {
 }
 function label(now) {
   if (!held) return;
-  if (now - heldT > 2600) {
-    name.classList.remove('on');
-    if (now - heldT > 3400) {
-      held = null;
-      return;
-    }
+  if (now - heldT > 3400) {
+    held = null;
+    return;
   }
   w1.copy(held.p);
   w1.y += held.s * 0.35;
   w1.project(cam);
-  if (w1.z > 1) {
-    name.classList.remove('on');
-    return;
-  }
+  const seen = w1.z < 1 && Math.abs(w1.x) < 1.05 && Math.abs(w1.y) < 1.05;
+  name.classList.toggle('on', seen && now - heldT < 2600);
+  if (!seen) return; // it fades where it last stood, and never pins itself to the edge
   const hw = name.offsetWidth / 2,
-    x = clamp(((w1.x + 1) / 2) * innerWidth, hw + 12, innerWidth - hw - 12),
-    y = clamp(((1 - w1.y) / 2) * innerHeight - 34, 14, innerHeight - 90);
+    low = w1.y < 0 ? 84 : 12, // clear of the depth gauge and the zoom
+    x = clamp(((w1.x + 1) / 2) * innerWidth, hw + low, innerWidth - hw - low),
+    top = x - hw < 190 || x + hw > innerWidth - 84 ? 68 : 14, // and of the buttons in the corners
+    y = clamp(((1 - w1.y) / 2) * innerHeight - 34, top, innerHeight - 90);
   name.style.transform = `translate(${(x - hw).toFixed(1)}px,${y.toFixed(1)}px)`;
 }

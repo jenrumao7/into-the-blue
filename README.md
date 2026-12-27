@@ -61,7 +61,7 @@ js/
   loop.js           what happens each frame
   content.js        every name, fact, warning and source
   sound.js          the sea, your breathing, the submarine's cabin
-  world/            light and water, sea bed, plants, currents
+  world/            light and water, sea bed, plants, animal skins, currents
   life/             animals, schools, the deep, rare visitors, small events
   diver/            swimming, sight, bubbles
   ui/               notes, warnings and levels, guide, switches, log
@@ -73,4 +73,4 @@ PRODUCT.md          what this is for and what must stay true
 licences.txt        credits and licences for models and textures
 ```
 
-The scripts share one scope and load in the order listed in `js/main.js`. To add a part, put it in a folder and add its name there. The hard corals are Smithsonian scans of real specimens.
+The scripts share one scope and load in the order listed in `js/main.js`. To add a part, put it in a folder and add its name there. The hard corals are Smithsonian scans of real specimens. Twenty-eight fish wear photographs from iNaturalist; the skins of many bigger animals are drawn in `js/world/coats.js`, so they stay sharp up close.

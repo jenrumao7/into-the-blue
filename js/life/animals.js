@@ -151,16 +151,23 @@ const GAIT = {
   moon: { PULSE: 1 },
   octopus: { CREEP: 1, CAMO: 1 },
   cuttle: { FISH: '.014', BANDS: 1 },
-  whaleshark: { FISH: '.05', SPOTS: 1 },
-  tiger: { FISH: '.065', TIGER: 1 }
+  whaleshark: { FISH: '.05' }
 };
 // a whale shark's head is broad and flat, with the mouth right at the front
 {
   const p = shape.whaleshark.near.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      t = smooth(0.12, 0.5, x);
-    p.setXYZ(i, x > 0.4 ? 0.4 + (x - 0.4) * 0.62 : x, p.getY(i) * (1 + t * 0.25), p.getZ(i) * (1 + t * t * 1.5));
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)],
+      side = Math.sign(z),
+      // the eyes move with the head but keep their own shape
+      [ex, ey, ez] = Math.hypot(x - 0.4545, y + 0.02, Math.abs(z) - 0.1055) < 0.0118 ? [0.4545, -0.02, 0.1055 * side] : [x, y, z],
+      t = smooth(0.12, 0.5, ex);
+    p.setXYZ(
+      i,
+      (ex > 0.4 ? 0.4 + (ex - 0.4) * 0.62 : ex) + (x - ex) * 0.7,
+      ey * (1 + t * 0.25) + (y - ey) * 0.7,
+      ez * (1 + t * t * 1.5) + (z - ez) * 0.7
+    );
   }
 }
 for (const id of ['humpback', 'orca', 'dolphin', 'dugong', 'sperm']) GAIT[id] = { FISH: '.05', FLUKE: 1 };
@@ -199,16 +206,17 @@ function hide(as, id = as, more = {}) {
     map = skins[as];
   return mat(
     LIFE_V,
-    (mv.CAMO ? ROCK : '') + LIFE_F,
+    (mv.CAMO ? ROCK : '') + (COATS[as] ? COAT_KIT : '') + LIFE_F,
     {
       WRAP: '.3',
       SHINE: ['turtle', 'ray', 'octopus'].includes(as) ? '.10' : '.32',
       ...mv,
+      ...(COATS[as] ? { COAT: one(COATS[as]) } : {}),
       ...(map ? { MAP: 1, ...(as == 'turtle' || as == 'garden' ? {} : { CUT: 1 }) } : {}),
       ...more
     },
     { uMap: { value: map || null }, ...(mv.CAMO ? { uRock: { value: tex[3] }, uRockN: { value: tex[4] } } : {}) },
-    { side: THREE.DoubleSide }
+    { side: THREE.DoubleSide, ...(as == 'moon' ? { transparent: true, depthWrite: false } : {}) }
   );
 }
 const fishes = [],

@@ -109,7 +109,8 @@ function bed(x, z) {
     if (d < 1.5) {
       const q = d / 1.25,
         s = q < 1 ? Math.pow(1 - Math.pow(q, 2.6), 1.15) : 0;
-      y += s * h * (0.7 + 0.55 * vn(x * 0.55 + b, z * 0.55 + a));
+      const lumps = vn(x * 0.55 + b, z * 0.55 + a);
+      y += s * (h < 10 ? h * (0.7 + 0.55 * lumps) : h * 0.86 + (lumps - 0.5) * 5 + (vn(x * 1.4, z * 1.4 + a) - 0.5) * 1.6); // a tall one ends in a broad, broken top, not a needle
       rock = Math.max(rock, smooth(1.42, 1.2, d));
     }
   }
@@ -203,7 +204,7 @@ const GROWS = {
   whorl: { d: [7, 32], n: 360, s: [0.5, 1.4], up: 0.4, flat: 0.2, c: ['#8a5836/#f0d4b0', '#74604c/#dccab0', '#5f7c50/#d4e8b0'] },
   scroll: { d: [5, 34], n: 380, s: [0.5, 1.5], up: 0.4, flat: 0.2, c: ['#a8604c/#f8c8b0', '#6a8c58/#d8f0b8', '#a07c34/#f4e09c'] },
   mushroom: { d: [4, 20], n: 160, s: [0.14, 0.25], up: 0.2, flat: 0.7, c: ['#c8b490', '#a8b088'] },
-  clam: { d: [2, 12], n: 90, s: [0.16, 0.32], up: 0.2, flat: 0.5, c: ['#ffffff', '#90e0d0'] },
+  clam: { d: [2, 12], n: 90, s: [0.16, 0.32], up: 0.2, flat: 0.5, c: ['#ffffff'] },
   fan: { d: [9, 44], n: 420, s: [0.6, 1.7], up: 0.9, flat: 0, c: ['#c8604a', '#a05a86', '#d09040'] },
   barrel: { d: [8, 44], n: 150, s: [0.45, 1.1], up: 0.9, flat: 0.3, c: ['#c8a090', '#a87c6c'] },
   rock: { d: [2, 32], n: 260, s: [0.4, 1.7], up: 0.2, flat: 0, c: ['#c8a898', '#a89a80', '#b090a0'] },
@@ -212,11 +213,11 @@ const GROWS = {
   star: { d: [2, 26], n: 70, s: [0.14, 0.24], up: 0, flat: 0.3, c: ['#ffffff', '#ffb090'] },
   rubble: { d: [2, 30], n: 620, s: [0.18, 0.55], up: 0, flat: 0.55, sand: 1, c: ['#d8cdb8', '#b8a898', '#c0a8a8'] },
   cucumber: { d: [6, 26], n: 26, s: [0.35, 0.55], up: 0, flat: 0.8, sand: 2, c: ['#ffffff'] },
-  bubble: { d: [6, 24], n: 60, s: [0.18, 0.4], up: 0.3, flat: 0.2, c: ['#ffffff', '#d8f0d0'] },
+  bubble: { d: [6, 24], n: 60, s: [0.18, 0.4], up: 0.3, flat: 0.2, c: ['#ffffff', '#f0ecd0'] },
   flowerpot: { d: [4, 20], n: 70, s: [0.25, 0.6], up: 0.3, flat: 0.3, c: ['#ffffff', '#b8c890', '#c8b0a0'] },
   hammer: { d: [6, 24], n: 60, s: [0.25, 0.55], up: 0.3, flat: 0.2, c: ['#ffffff', '#d0c890'] },
   xenia: { d: [3, 18], n: 80, s: [0.25, 0.5], up: 0.3, flat: 0.35, c: ['#ffffff', '#e0d0c0'] },
-  suncoral: { d: [7, 44], n: 200, s: [0.16, 0.38], up: 0.1, flat: 0, wall: 0.55, c: ['#ffffff'] }, // lives off food, not light, so it can hang in the shade
+  suncoral: { d: [7, 44], n: 200, s: [0.16, 0.38], up: 0.1, flat: 0, wall: 0.55, c: ['#ff95bc'] }, // lives off food, not light, so it can hang in the shade
   pencil: { d: [2, 12], n: 26, s: [0.16, 0.24], up: 0, flat: 0, c: ['#ffffff', '#e0b0a0'] }
 };
 const COL = {};
@@ -250,7 +251,8 @@ function onBed(x, z, t) {
 
 const LEDGY = ['whorl', 'scroll', 'maze', 'honeycomb', 'staghorn', 'finger', 'leather'],
   PLATES = ['table', 'staghorn', 'acropora', 'whorl', 'scroll', 'millepora'],
-  SOFT = ['fan', 'leather', 'xenia', 'suncoral', 'barrel'];
+  SOFT = ['fan', 'leather', 'xenia', 'suncoral', 'barrel'],
+  LITTLE = ['star', 'pencil', 'urchin', 'clam', 'slug', 'shrimp']; // lie flat on the rock, so a few centimetres would bury them
 function plantReef(few) {
   const all = {},
     feet = [],
@@ -265,7 +267,7 @@ function plantReef(few) {
       e = Math.max(0.3, s * 0.3),
       n = slope(x, z, Math.max(0.25, s * 0.35)),
       y0 = Math.min(ground(x, z), (ground(x + e, z) + ground(x - e, z) + ground(x, z + e) + ground(x, z - e)) / 4 + 0.05),
-      y = s < 0.09 ? onBed(x, z, GRID(few)) : y0; // sits into a peak, never above it
+      y = LITTLE.includes(id) ? onBed(x, z, GRID(few)) : y0; // sits into a peak, never above it
     q.setFromUnitVectors(up, n.clone().lerp(up, g.up).normalize());
     yaw.setFromAxisAngle(up, id == 'fan' ? 0.35 + (rnd() - 0.5) * 0.7 : rnd() * 6.283);
     q.multiply(yaw);
@@ -361,7 +363,9 @@ function plantReef(few) {
                 ? 0.05
                 : id == 'star' || id == 'urchin'
                   ? -0.02
-                  : 0.07
+                  : id == 'clam'
+                    ? 0.13
+                    : 0.07
       );
       made++;
     }
@@ -610,13 +614,136 @@ function buildBed(step) {
             idx.push(v, v + w, v + 1, v + 1, v + w, v + w + 1);
           }
         }
+      const h = j1 - j0 + 1,
+        every2 = n => [...Array(n).keys()].filter(i => i % 2 == 0 || i == n - 1),
+        U2 = every2(w),
+        V2 = every2(h),
+        sparse = [];
+      for (let b = 1; b < V2.length; b++)
+        for (let a = 1; a < U2.length; a++) {
+          const [p, q, r, t] = [V2[b - 1] * w + U2[a - 1], V2[b] * w + U2[a - 1], V2[b - 1] * w + U2[a], V2[b] * w + U2[a]];
+          sparse.push(p, q, r, r, q, t);
+        }
+      hem(w, h).forEach((v, n, all) => {
+        const k = w * h + n,
+          to = (n + 1) % all.length;
+        pos.push(pos[v * 3], pos[v * 3 + 1] - HEM, pos[v * 3 + 2]);
+        nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]);
+        kind.push(kind[v * 2], kind[v * 2 + 1]);
+        for (const I of [idx, sparse]) I.push(v, all[to], w * h + to, v, w * h + to, k);
+      });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 2));
       g.setIndex(idx);
+      g.sparse = new THREE.BufferGeometry(); // the same points, every second one: enough for a hillside in the haze
+      for (const k in g.attributes) g.sparse.setAttribute(k, g.attributes[k]);
+      g.sparse.setIndex(sparse);
+      g.finer = (cut, little) => finer(g, step, cut, w, h, (i, j) => at(i0 + i, j0 + j), little);
       out.push(g);
     }
+  return out;
+}
+// Pieces of ground meet along their rims. Each has a hem hanging down there, so a fine piece can lie next to a coarse one and no water shows through
+const HEM = 0.5;
+function hem(w, h) {
+  const v = [];
+  for (let i = 0; i < w - 1; i++) v.push(i);
+  for (let j = 0; j < h - 1; j++) v.push(w - 1 + j * w);
+  for (let i = w - 1; i > 0; i--) v.push(i + (h - 1) * w);
+  for (let j = h - 1; j > 0; j--) v.push(j * w);
+  return v;
+}
+// The same piece of ground cut finer: rounded between the coarse points, and rough where it is rock.
+const SOFTEN = 0.6;
+function* finer(g, step, cut, w, h, at, little) {
+  const { position: P, normal: N, kind: K } = g.attributes,
+    W = (w - 1) * cut + 1,
+    D = (h - 1) * cut + 1,
+    rims = hem(W, D),
+    all = W * D + rims.length,
+    pos = new Float32Array(all * 3),
+    nor = new Float32Array(all * 3),
+    kind = new Float32Array(all * 2),
+    hold = new Float32Array(W * D),
+    idx = new Uint32Array(((W - 1) * (D - 1) + rims.length) * 6),
+    // a smooth curve past four heights: it rounds a lone high one off instead of making it a pyramid
+    curve = (a, b, c, d, t) => {
+      const u = 1 - t,
+        t2 = t * t,
+        soft = (u * u * u * a + (3 * t2 * t - 6 * t2 + 4) * b + (3 * u * u * u - 6 * u * u + 4) * c + t2 * t * d) / 6;
+      return SOFTEN * soft + (1 - SOFTEN) * (b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))));
+    };
+  for (let j = 0; j < D; j++) {
+    for (let i = 0; i < W; i++) {
+      const a = Math.min((i / cut) | 0, w - 2),
+        b = Math.min((j / cut) | 0, h - 2),
+        f = i / cut - a,
+        e = j / cut - b,
+        k = a + b * w,
+        o = i + j * W,
+        // the same two triangles the coarse piece draws
+        lerp = (A, c) => {
+          const v = o => A.array[(k + o) * A.itemSize + c],
+            p = v(1),
+            q = v(w);
+          if (f + e < 1) return v(0) + (p - v(0)) * f + (q - v(0)) * e;
+          return v(w + 1) + (q - v(w + 1)) * (1 - f) + (p - v(w + 1)) * (1 - e);
+        };
+      const rock = lerp(K, 0),
+        x = lerp(P, 0),
+        z = lerp(P, 2);
+      hold[o] = smooth(0, 1.5 * cut, Math.min(i, j, W - 1 - i, D - 1 - j));
+      let give = 1;
+      for (const q of little) {
+        const r = Math.hypot(q.p.x - x, q.p.z - z);
+        if (r < q.s + 0.5) give = Math.min(give, smooth(q.s * 0.5 + (step / cut) * 1.5, q.s + 0.5, r)); // it stays put under anything small enough to be buried
+      }
+      const [nx, ny, nz] = [lerp(N, 0), lerp(N, 1), lerp(N, 2)],
+        row = r => curve(at(a - 1, b + r), at(a, b + r), at(a + 1, b + r), at(a + 2, b + r), f),
+        y = mix(lerp(P, 1), curve(row(-1), row(0), row(1), row(2), e), give),
+        // ledges and knuckles, deeper on steep walls where nothing sits
+        rough =
+          (0.5 - Math.abs(vn((x + y * 0.6) * 2.3 + 40, (z - y * 0.7) * 2.3) - 0.5) * 2) * 0.7 +
+          (vn((x - y) * 6.1, (z + y) * 6.1 + 7) - 0.5) * 0.5,
+        push = rough * give * smooth(0.55, 0.9, rock) * mix(0.05, 0.22, smooth(0.8, 0.35, ny));
+      pos.set([x + nx * push, y + ny * push, z + nz * push], o * 3);
+      nor.set([nx, ny, nz], o * 3);
+      kind.set([rock, lerp(K, 1)], o * 2);
+      if (i < W - 1 && j < D - 1) idx.set([o, o + W, o + 1, o + 1, o + W, o + W + 1], (i + j * (W - 1)) * 6);
+    }
+    yield;
+  }
+  for (let j = 1; j < D - 1; j++) {
+    for (let i = 1; i < W - 1; i++) {
+      const o = (i + j * W) * 3,
+        d = (s, c) => pos[o + s * 3 + c] - pos[o - s * 3 + c],
+        nx = d(W, 1) * d(1, 2) - d(W, 2) * d(1, 1),
+        ny = d(W, 2) * d(1, 0) - d(W, 0) * d(1, 2),
+        nz = d(W, 0) * d(1, 1) - d(W, 1) * d(1, 0),
+        l = Math.hypot(nx, ny, nz) || 1,
+        t = hold[o / 3];
+      nor[o] = mix(nor[o], nx / l, t);
+      nor[o + 1] = mix(nor[o + 1], ny / l, t);
+      nor[o + 2] = mix(nor[o + 2], nz / l, t);
+    }
+    yield;
+  }
+  rims.forEach((v, n) => {
+    const k = W * D + n,
+      to = (n + 1) % rims.length;
+    pos.set([pos[v * 3], pos[v * 3 + 1] - HEM, pos[v * 3 + 2]], k * 3);
+    nor.set([nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]], k * 3);
+    kind.set([kind[v * 2], kind[v * 2 + 1]], k * 2);
+    idx.set([v, rims[to], W * D + to, v, W * D + to, k], ((W - 1) * (D - 1) + n) * 6);
+  });
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('kind', new THREE.BufferAttribute(kind, 2));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  out.computeBoundingSphere();
   return out;
 }
 // Soft contact shade under everything that sits on the bottom

@@ -140,14 +140,18 @@ vec3 rockSkin(vec3 q0,vec3 P,vec3 N,float r,out vec3 rn,out float pit){
   rn=normalize(N+(vec3(0.,nx.y,nx.x)*a.x+vec3(ny.x,0.,ny.y)*a.y+vec3(nz.x,nz.y,0.)*a.z)*2.1*smoothstep(26.,3.,r));
   if(r<6.){vec3 y=q0*7.1;vec2 fx=texture2D(uRockN,y.zy).xy-.5,fy=texture2D(uRockN,y.xz).xy-.5,fz=texture2D(uRockN,y.xy).xy-.5;float c=smoothstep(6.,1.5,r);
     rn=normalize(rn+(vec3(0.,fx.y,fx.x)*a.x+vec3(fy.x,0.,fy.y)*a.y+vec3(fz.x,fz.y,0.)*a.z)*1.7*c);
-    vec3 k3=lin(texture2D(uRock,y.zy).rgb)*a.x+lin(texture2D(uRock,y.xz).rgb)*a.y+lin(texture2D(uRock,y.xy).rgb)*a.z;k2*=mix(vec3(1.),.35+k3*3.2,c);}
+    vec3 k3=lin(texture2D(uRock,y.zy).rgb)*a.x+lin(texture2D(uRock,y.xz).rgb)*a.y+lin(texture2D(uRock,y.xy).rgb)*a.z;k2*=mix(vec3(1.),.35+k3*3.2,c);
+    // nose to the rock: grit and hair-short turf
+    float o=smoothstep(2.6,.7,r);if(o>.01){vec3 w=q0*23.+.37;fx=texture2D(uRockN,w.zy).xy-.5;fy=texture2D(uRockN,w.xz).xy-.5;fz=texture2D(uRockN,w.xy).xy-.5;
+      rn=normalize(rn+(vec3(0.,fx.y,fx.x)*a.x+vec3(fy.x,0.,fy.y)*a.y+vec3(fz.x,fz.y,0.)*a.z)*1.5*o);
+      vec3 k4=lin(texture2D(uRock,w.zy).rgb)*a.x+lin(texture2D(uRock,w.xz).rgb)*a.y+lin(texture2D(uRock,w.xy).rgb)*a.z;k2*=mix(vec3(1.),.22+k4*3.0,o);}}
   float g=dot(k,vec3(.4,.4,.2)),g2=dot(k2,vec3(.4,.4,.2));pit=smoothstep(.03,.30,g*.6+g2*.55);
   // what grows on it: short brown-green turf, broken by crusts, bare lime and the odd sponge. Every edge is ragged, down to a few centimetres
-  vec3 p=P+40.;float m3=vn3(p*15.),m5=r<14.?vn3(p*47.):.5,m1=two(p*1.1),m4=two(p*5.+31.),rag=(m3-.5)*.55+(m4-.5)*.8+(m5-.5)*.35;
+  vec3 p=P+40.;float nigh=smoothstep(4.,1.,r),ew=mix(1.,.30,nigh),m3=vn3(p*15.),m5=r<14.?vn3(p*47.):.5;if(r<4.)m5=mix(m5,m5*.55+vn3(p*131.)*.45,nigh);float m1=two(p*1.1),m4=two(p*5.+31.),rag=(m3-.5)*.55+(m4-.5)*.8+(m5-.5)*.35;
   vec3 live=mix(vec3(.235,.185,.125),vec3(.105,.098,.047),smoothstep(.38,.62,m1+rag*.6));
-  live=mix(live,vec3(.19,.082,.088),smoothstep(.58,.70,two(p*2.3+11.)+rag*.42)*.75);
-  live=mix(live,vec3(.30,.265,.19),smoothstep(.60,.72,two(p*3.1+3.)+rag*.40)*.7);
-  live=mix(live,vec3(.36,.105,.035),smoothstep(.73,.79,two(p*4.1+70.)+rag*.25)*.38);
+  live=mix(live,vec3(.19,.082,.088),smoothstep(.64-.06*ew,.64+.06*ew,two(p*2.3+11.)+rag*.42)*.75);
+  live=mix(live,vec3(.30,.265,.19),smoothstep(.66-.06*ew,.66+.06*ew,two(p*3.1+3.)+rag*.40)*.7);
+  live=mix(live,vec3(.36,.105,.035),smoothstep(.76-.03*ew,.76+.03*ew,two(p*4.1+70.)+rag*.25)*.38);
   live*=mix(vec3(1.),k/max(g,.02),.45)*(.70+.60*m5);                                                    // the photograph keeps its own hues
   return live*(.03+.80*g+1.0*g2)*(.45+.80*m3)*mix(.20,1.10,pit);
 }
@@ -176,7 +180,7 @@ void main(){
     #endif
   #endif
   #ifdef PULSE
-    float beat=sin(own.w*.5),low=smoothstep(.2,-.3,p.y);p.xz*=1.+beat*.14*(1.-low*.5);p.y+=beat*.03;p.xz+=low*vec2(sin(uT*.9+own.w+p.y*5.),cos(uT*.7+p.y*4.))*.05;
+    float beat=sin(own.w*.5-.55*sin(own.w*.5)),low=smoothstep(.2,-.3,p.y);p.xz*=1.+beat*.14*(1.-low*.5);p.y+=beat*.03;p.xz+=low*vec2(sin(uT*.9+own.w+p.y*5.),cos(uT*.7+p.y*4.))*.05;   // the bell snaps shut and drifts open
   #endif
   #ifdef CREEP
     float arm=smoothstep(.12,.5,length(p.xz));p.y+=arm*sin(uT*1.1+own.w+p.x*9.+p.z*7.)*.018;p.xz*=1.+.02*sin(uT*1.9+own.w)*(1.-arm);   // arms feel about, the mantle breathes
@@ -185,7 +189,7 @@ void main(){
     float bend=smoothstep(.34,.5,p.x);p.x-=bend*bend*.05;p.y-=bend*bend*.075;n=normalize(n+vec3(bend*n.y,-bend*n.x,0.));   // garden eels crook the neck to face the current
   #endif
   #ifdef WINGS
-    float a=abs(p.z);float f=smoothstep(.07,.5,a);float beat=own.w-a*WINGLAG+p.x*1.2;
+    float a=abs(p.z);float f=smoothstep(.07,.5,a);float beat=own.w-a*WINGLAG+p.x*1.2;beat-=.28*sin(beat);   // the pull is quicker than the way back
     p.y+=f*sin(beat)*WINGS*(a+.12);p.x-=f*max(cos(beat),0.)*WINGS*.18;
   #endif
   mat4 m=modelMatrix;
@@ -199,7 +203,7 @@ const LIFE_F = `
 varying vec3 vP,vN,vL;varying vec4 vC;varying vec2 vUv;varying vec3 vOwn,vTip;
 uniform sampler2D uMap;
 void main(){
-  vec3 base=pow(vC.rgb,vec3(2.2));float open=vC.a;
+  vec3 base=pow(vC.rgb,vec3(2.2));float open=vC.a,alpha=1.;
   vec3 n=normalize(vN),v=normalize(uEye-vP);float r=length(uEye-vP)/uZoom;   // looking closer brings out the same detail as being closer
   #ifdef MAP
     vec4 t=texture2D(uMap,vUv);
@@ -208,14 +212,8 @@ void main(){
     #endif
     base*=pow(t.rgb,vec3(2.2));
   #endif
-  #ifdef SPOTS
-    // a whale shark's back: rows of pale spots with thin bars between, fading to a white belly
-    {vec2 q=vec2(vL.x*40.,atan(vL.z,vL.y+.06)*6.2);q.x+=.5*step(1.,mod(q.y,2.));vec2 g=fract(q)-.5;float back=smoothstep(-.085,-.03,vL.y+.012*sin(vL.x*20.));float head=smoothstep(.12,.34,vL.x);
-     float dots=smoothstep(.27,.17,length(g*vec2(1.,1.15))*(1.+head*.35)),bar=smoothstep(.07,.03,abs(fract(q.x*.5)-.5))*(1.-head)*.55;
-     base=mix(vec3(.62,.66,.66),vec3(.055,.085,.11),back);base=mix(base,vec3(.55,.60,.60),max(dots,bar)*back*.85);base*=1.-.8*smoothstep(.485,.497,vL.x)*smoothstep(.022,.008,abs(vL.y+.012));}
-  #endif
-  #ifdef TIGER
-    base*=1.-.45*smoothstep(-.03,.03,vL.y)*smoothstep(.32,.12,vL.x)*smoothstep(.15,.6,sin(vL.x*62.+vnoise(vL.xy*22.)*3.));
+  #ifdef COAT
+    {COAT}
   #endif
   if(dot(n,v)<0.)n=-n;
   #ifdef SCAN
@@ -224,6 +222,11 @@ void main(){
     #ifdef FINE
       {vec3 t=texture2D(uMap,vUv).rgb;pale=t.r;cup=t.g;vec3 px=dFdx(vP),py=dFdy(vP),a=cross(py,n),b=cross(n,px);float k=dot(px,a),lift=.006*smoothstep(6.,1.,r);
        n=normalize(abs(k)*n-sign(k)*lift*(dFdx(t.b)*a+dFdy(t.b)*b));}
+    #ifdef CUPS
+      // nose to the coral, or zoomed in: each polyp sits in its own little cup
+      {float grain=max(length(dFdx(vP)),length(dFdy(vP)))*CUPS,on=smoothstep(.42,.12,grain);
+       if(on>.01){vec3 q=cells(vP*CUPS);float rim=smoothstep(.62,.36,q.x)-1.2*smoothstep(.36,.08,q.x);n=bump(vP,n,rim,on*.20/CUPS);pale=mix(pale,clamp(pale+rim*.26+(q.z-.5)*.08,0.,1.),on);cup*=mix(1.,.72+.28*smoothstep(.02,.34,q.x),on);}}
+    #endif
     #endif
     #ifdef AWAY
       pale=mix(pale,.55,.6);cup=mix(cup,.62,.75);          // from here a brain coral's valleys melt into one colour
@@ -241,7 +244,7 @@ void main(){
     float near=smoothstep(4.5,.6,r);
     if(near>0.){vec3 a=abs(n);vec2 q=(a.y>a.x&&a.y>a.z?vL.xz:a.x>a.z?vL.zy:vL.xy)*POLYPS;
       vec2 g=fract(q+.5*vec2(step(1.,mod(q.y,2.)),0.))-.5;float cup=smoothstep(.42,.12,length(g+.18*(vnoise(q*.7)-.5)));
-      base*=mix(1.,.72+.55*cup,near);}
+      base*=mix(1.,.72+.55*cup,near*smoothstep(.7,.25,length(fwidth(vL))*POLYPS));}   // gone before the cups get smaller than a pixel
     base*=.82+.36*vnoise(vL.xz*9.+vL.y*7.);
   #endif
   #endif
@@ -261,8 +264,16 @@ void main(){
   #ifdef CAMO
     // vOwn: how much it wears the rock, how pale with alarm, how striped
     vec3 crn;float cpit;vec3 own0=pow(vC.rgb,vec3(2.2));own0=dot(own0,vec3(.3,.5,.2))*vec3(3.4,.52,.16);vec3 rk=rockSkin(vP,vP,n,r,crn,cpit)*.62;float cell=vnoise(vL.xz*70.+vL.y*50.);
-    base=mix(own0*(.7+.6*cell),rk,vOwn.r);base=mix(base,vec3(.80,.80,.74),vOwn.g*(.75+.25*cell));
+    // skin of tiny colour sacs, open in dark patches and drawn in between them, with soft warts
+    vec3 pw=abs(n)/dot(abs(n),vec3(1.));
+    #define SKN(F,f) dot(pw,vec3(F(vL.yz*f),F(vL.zx*f),F(vL.xy*f)))
+    float sac=SKN(vnoise,170.),pat=SKN(fbm,15.),wart=smoothstep(.58,.74,SKN(vnoise,46.))*smoothstep(-.2,.3,n.y);
+    own0=mix(own0*vec3(.30,.20,.20),own0*vec3(.72,.95,1.25),smoothstep(.44,.56,pat+.16*(sac-.5)))*(.45+1.05*sac);own0=mix(own0,own0*1.9+.02,wart)*vec3(.62,.50,.46);
+    {vec3 px=dFdx(vL),py=dFdy(vL),ca=cross(py,n),cb=cross(n,px);float d=dot(px,ca),h=wart*.6+sac*.10*smoothstep(3.,1.,r);n=normalize(abs(d)*n-sign(d)*.010*(dFdx(h)*ca+dFdy(h)*cb));}
+    base=mix(own0,rk,vOwn.r);base=mix(base,vec3(.80,.80,.74),vOwn.g*(.75+.25*cell));
     base*=mix(1.,smoothstep(-.25,.25,sin(vL.x*46.+vL.z*18.))*.85+.22,vOwn.b);n=normalize(mix(n,crn,vOwn.r*.8));
+    // gold eye, and a level black bar for a pupil
+    {vec3 e=vec3(vL.x-.122,vL.y-.276,abs(vL.z)-.172);float l=length(e);vec2 q=e.xy;base=mix(base,vec3(.40,.28,.10)*(.6+.8*vnoise(q*320.)),smoothstep(.030,.026,l));base=mix(base,vec3(.006),smoothstep(1.08,.92,length(q/vec2(.0165,.0060)))*step(l,.04));}
   #endif
   #ifdef BANDS
     base*=mix(1.,.35+1.1*smoothstep(-.2,.35,sin(vL.x*24.-uT*7.)),vOwn.b-1.);   // dark waves roll along a hunting cuttlefish
@@ -280,7 +291,7 @@ void main(){
     vec3 h=normalize(uSun+v);vec3 day=uDay*exp(-KD*max(uDeep-vP.y,0.));c+=day*pow(max(dot(n,h),0.),38.)*SHINE*caustic(vP);
     c+=base*day*pow(1.-abs(dot(n,v)),3.)*.25;
   #endif
-  gl_FragColor=vec4(seen(c,vP),1.);
+  gl_FragColor=vec4(seen(c,vP),alpha);
 }`;
 
 // Sea bed: photographed coral sand with wave ripples, running into living rock

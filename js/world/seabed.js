@@ -19,6 +19,38 @@ const beds = buildBed(GRID(small)).map(g => {
   scene.add(m);
   return m;
 });
+// the pieces of ground around you are cut finer, a little each frame, so rock has knuckles and not folded-paper edges
+const NEAR_GROUND = small ? 6 : 9,
+  grounds = beds.map(m => {
+    m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox,
+      little = LITTLE.flatMap(id => all[id]).filter(o => b.distanceToPoint(o.p) < 1);
+    return { m, b, little, coarse: m.geometry, sparse: m.geometry.sparse, job: null };
+  });
+function carveGround(ms) {
+  const e = U.uEye.value,
+    till = performance.now() + ms;
+  for (const q of grounds) {
+    const off = Math.hypot(Math.max(q.b.min.x - e.x, 0, e.x - q.b.max.x), Math.max(q.b.min.z - e.z, 0, e.z - q.b.max.z));
+    const g = q.m.geometry,
+      fine = g != q.coarse && g != q.sparse;
+    if (off > NEAR_GROUND + 6 || !fine) {
+      if (fine) g.dispose();
+      q.m.geometry = off > 20 ? q.sparse : q.coarse;
+    }
+    if (off > NEAR_GROUND) q.job = null;
+    else if (!fine) {
+      q.job = q.job || q.coarse.finer(small ? 2 : 3, q.little);
+      while (performance.now() < till) {
+        const { value, done } = q.job.next();
+        if (!done) continue;
+        q.m.geometry = value;
+        q.job = null;
+        break;
+      }
+    }
+  }
+}
 // a quick copy of the ground for swimming over
 const FN = 260,
   FS = WORLD / FN,

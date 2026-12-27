@@ -109,6 +109,7 @@ function frame(now) {
   }
   if (beat % 9 == 0) notice(dt * 9, now);
   if (!sub && eye.distanceTo(shAt) > 5) castShadows();
+  if (!sub) carveGround(1.2);
   if (!sub)
     if (!sown || now - sown > 700 || sownAt.distanceTo(eye) > 0.35 || sownL.dot(look) < 0.9985) {
       sow(edge);
@@ -325,6 +326,7 @@ window.Dive = {
     if (!sub) {
       castShadows();
       sow(edge);
+      carveGround(1e4);
     }
     paint(depthNow());
     return gl.info.render.triangles;
@@ -345,6 +347,7 @@ else
   });
 swim(0.001, 0);
 for (let i = 0; i < 90; i++) live(0.05, (U.uT.value += 0.05));
+closeUps();
 requestAnimationFrame(t => {
   last = t;
   frame(t);

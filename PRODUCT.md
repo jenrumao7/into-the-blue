@@ -70,7 +70,7 @@ Undecided:
 ## Evidence on Hand
 
 - Questions and answers with their source list: `js/content.js`. What the water, sound, pressure and depth limits are based on: `docs/research.md`.
-- Models, textures and required credits: `licences.txt` and the log. The turtle (CC BY 4.0) must keep its credit, licence link and note of changes.
+- Models, textures and required credits: `licences.txt` and the log. The turtle and 27 of the fish skins (CC BY 4.0) must keep their credit, licence link and note of changes.
 - Species names were checked by web search in December 2026. Each has its source link in `js/content.js` and in the log. The hard corals are Smithsonian scans of museum specimens; some are named only to genus or family because the museum label is an old name. A few pages could be read only as search extracts.
 - Species depths, group sizes and feeding times in `js/content.js` (HOW) are from general knowledge and are not checked one by one.
 - Gap: a diver has not yet reviewed how each animal looks and behaves.

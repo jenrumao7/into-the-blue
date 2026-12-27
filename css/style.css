@@ -156,6 +156,15 @@ svg {
   left: max(0.75rem, env(safe-area-inset-left));
   bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
+/* a breath of shade, so the numbers read over pale coral too */
+#lift::before {
+  content: '';
+  position: absolute;
+  inset: 0.5rem -1.5rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(2 20 28/0.5), rgb(2 20 28/0));
+  pointer-events: none;
+}
 #zoom {
   right: max(0.75rem, env(safe-area-inset-right));
   bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.75rem);
@@ -1296,11 +1305,11 @@ svg {
   fill: #ffd889;
 }
 #chart.draw .track {
-  animation: track 1.5s cubic-bezier(0.45, 0, 0.4, 1) both;
+  animation: track 1.3s linear both; /* the dive replayed at an even pace, so each dot lands as the line gets there */
 }
 #chart.draw .mark {
   animation: mark 0.24s var(--out) both;
-  animation-delay: calc(var(--at) * 1.5s);
+  animation-delay: calc(var(--at) * 1.3s);
 }
 @keyframes track {
   from {
