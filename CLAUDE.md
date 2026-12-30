@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - Serve locally (needed: the page loads files): `npm start` (runs `npx http-server . -c-1`), then open the printed address.
-- Run all browser checks: `npm install && npx playwright install chromium && npm test`. This runs 14 parts in sequence and stops at the first failure.
+- Run all browser checks: `npm install && npx playwright install chromium && npm test`. This runs 15 parts in sequence and stops at the first failure.
 - Run one part: `node test/ui.js <desk|phone> <part>`, e.g. `node test/ui.js phone d`. Parts: `a b c d e g h` (desk and phone), plus `desk m`. Part meanings are in the header comment of `test/ui.js`.
 - Screenshots from the checks go to `test/shots/` (git-ignored).
 - There is no build step and no lint script in the repo. The page is plain HTML, CSS and JavaScript; edit a file and reload.
