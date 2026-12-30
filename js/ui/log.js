@@ -218,7 +218,7 @@ function onDive(dt, d) {
       trip.every *= 2;
     }
   }
-  if (d < 1.5 && warned == 'ears') hush1(); // nothing to equalise up here
+  if (d < 1.5 && (warned == 'ears' || warned == 'strong')) hush1(); // nothing to equalise up here, and no staying low
   // back at the surface, keep going up and you are in the boat
   const upTop = !sub && d < 1.6 && trip.max > 4 && !warned;
   if (upTop && keys.u) climb = Math.min(1, climb + dt / 1.4);
