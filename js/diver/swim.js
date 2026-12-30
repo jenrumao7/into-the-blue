@@ -50,18 +50,29 @@ const spread = () => {
   const [a, b] = [...fingers.values()];
   return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 };
+// past either end the view still gives a little, and eases back when you let go
+const give = z => (z > most() ? most() * Math.pow(z / most(), 0.15) : z < 1 ? Math.pow(z, 0.15) : z),
+  grip = () => (pinch = { ...spread(), z: zoom });
+const letGo = () => {
+  fingers.clear();
+  pinch = press.id = null;
+  press.swim = me.vy = me.vp = 0;
+  sea.classList.remove('look');
+  for (const k in keys) keys[k] = 0;
+};
 sea.addEventListener('pointerdown', e => {
   sea.focus({ preventScroll: true });
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try {
     sea.setPointerCapture(e.pointerId);
   } catch (_) {}
+  const gliding = Math.hypot(me.vy, me.vp) > 0.25;
   me.vy = me.vp = 0;
   if (fingers.size > 1) {
     press.id = null;
     press.swim = 0;
     if (fingers.size == 2) {
-      pinch = { ...spread(), z: want };
+      grip();
       if (!follow || want < 1.15) follow = pick(pinch.x, pinch.y, 1, 1);
     }
     return;
@@ -75,7 +86,8 @@ sea.addEventListener('pointerdown', e => {
     at: performance.now(),
     t: performance.now(),
     lt: e.timeStamp,
-    moved: false,
+    moved: gliding, // a touch that stops the view turning is not a tap
+    rest: true,
     swim: 0
   });
   sea.classList.add('look');
@@ -87,13 +99,13 @@ sea.addEventListener('pointermove', e => {
     g.y = e.clientY;
   }
   if (pinch) {
-    want = clamp((pinch.z * spread().d) / pinch.d, 1, most());
+    want = give((pinch.z * spread().d) / pinch.d);
     return;
   }
   if (e.pointerId !== press.id) return;
   const dx = e.clientX - press.x,
     dy = e.clientY - press.y,
-    dt = Math.max(e.timeStamp - press.lt, 1) / 1000,
+    dt = Math.max(e.timeStamp - press.lt, 4) / 1000,
     k = RAD();
   press.x = e.clientX;
   press.y = e.clientY;
@@ -106,18 +118,26 @@ sea.addEventListener('pointermove', e => {
   }
   me.yaw += dx * k;
   me.pitch = clamp(me.pitch + dy * k, -1.5, 1.5);
-  me.vy = mix(me.vy, (dx * k) / dt, 0.4);
-  me.vp = mix(me.vp, (dy * k) / dt, 0.4);
+  me.vy = clamp(mix(me.vy, (dx * k) / dt, 0.4), -6, 6);
+  me.vp = clamp(mix(me.vp, (dy * k) / dt, 0.4), -6, 6);
   learn.look += Math.abs(dx);
 });
 const lift = e => {
   fingers.delete(e.pointerId);
-  if (fingers.size < 2) pinch = null;
+  if (pinch) {
+    if (fingers.size > 1) grip();
+    else {
+      // one finger stays on the glass: it goes on looking round, but never taps or swims
+      pinch = null;
+      for (const [id, { x, y }] of fingers)
+        Object.assign(press, { id, x, y, sx: x, sy: y, at: performance.now(), lt: e.timeStamp, moved: true, rest: false, swim: 0 });
+    }
+  }
   if (!fingers.size) sea.classList.remove('look');
   if (e.pointerId !== press.id) return;
   press.id = null;
   if (e.timeStamp - press.lt > 90 || calm) me.vy = me.vp = 0;
-  if (e.type == 'pointerup' && !press.moved && !press.swim && performance.now() - press.t < 320) touch(e.clientX, e.clientY);
+  if (e.type == 'pointerup' && !press.moved && performance.now() - press.t < 450) touch(e.clientX, e.clientY);
   press.swim = 0;
 };
 sea.addEventListener('pointerup', lift);
@@ -198,9 +218,7 @@ addEventListener('keyup', e => {
   const m = MOVE[e.code] || SIGN[e.key];
   if (m) keys[m] = 0;
 });
-addEventListener('blur', () => {
-  for (const k in keys) keys[k] = 0;
-});
+addEventListener('blur', letGo);
 
 // you are not a ghost: corals and boulders ease you round them, so your face never ends up inside one
 const was = V(0, 0, 0); // where you were about a second ago: jitter against a coral is not progress
@@ -318,6 +336,7 @@ const breath = { len: 6.6, t: 0, phase: 0 };
 function swim(dt, T) {
   if (
     press.id != null &&
+    press.rest &&
     !press.swim &&
     !(auto.on && !auto.there && !auto.wait) &&
     performance.now() - press.at > (press.moved ? 550 : 260)
@@ -333,9 +352,9 @@ function swim(dt, T) {
   me.yaw += ((keys.l || 0) - (keys.r || 0)) * dt * 1.15;
   me.pitch = clamp(me.pitch + ((keys.pu || 0) - (keys.pd || 0)) * dt * 0.8, -1.5, 1.5);
   if (keys.zi || keys.zo) want = want * Math.exp(((keys.zi || 0) - (keys.zo || 0)) * dt * 1.1);
-  want = clamp(want, 1, most());
+  if (!pinch) want = clamp(want, 1, most());
   const z0 = zoom;
-  zoom *= Math.pow(want / zoom, calm ? 1 : 1 - Math.exp(-dt * (pinch ? 22 : 4.5)));
+  zoom *= Math.pow(want / zoom, calm || pinch ? 1 : 1 - Math.exp(-dt * 4.5));
   if (Math.abs(zoom - z0) > 1e-4) lens();
   if (want < 1.02 && zoom < 1.1) follow = null;
   if (follow) {

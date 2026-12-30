@@ -170,7 +170,7 @@ function openLog(end) {
     })
   );
   $('stay').hidden = over;
-  for (const k in keys) keys[k] = 0;
+  letGo();
   $('book').showModal();
   $('book').scrollTop = 0;
   chart();

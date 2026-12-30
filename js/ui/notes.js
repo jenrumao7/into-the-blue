@@ -16,6 +16,7 @@ function slip(x, now) {
   if (now && up1 && box.classList.contains('open') && up1.id != x.id) showMore(false);
   clearTimeout(slipT);
   up1 = x;
+  box.at = null;
   $('slipText').textContent = x.t;
   $('slipSub').textContent = x.s || '';
   $('slipBody').textContent = x.m;
@@ -30,9 +31,10 @@ function slip(x, now) {
   showMore(false);
   clearTimeout(slipT);
   box.classList.remove('go', 'gone');
-  if (!box.classList.contains('on')) {
-    void box.offsetWidth;
-  }
+  // a new note starts from its own place, wherever the last one was pushed to
+  box.classList.toggle('held', !box.classList.contains('on'));
+  void box.offsetWidth;
+  box.classList.remove('held');
   box.inert = false;
   box.classList.add('on');
   if (x.ring) {
@@ -46,8 +48,9 @@ function slip(x, now) {
 function away() {
   clearTimeout(slipT);
   if (!up1) return;
-  up1 = null;
-  box.classList.remove('on', 'open', 'go');
+  up1 = box.at = null;
+  box.style.opacity = '';
+  box.classList.remove('on', 'open', 'go', 'held');
   box.classList.add('gone');
   $('slipGo').setAttribute('aria-expanded', false);
   $('slipMore').inert = true;
@@ -66,7 +69,7 @@ const say = (k, { at, now } = {}) => {
 };
 // a note leaves with the thing it is about, unless you opened it yourself
 function stale(now) {
-  if (!up1 || up1.kept || now - seenAt < 2500) return;
+  if (!up1 || box.at || up1.kept || now - seenAt < 2500) return;
   if ((up1.at && !inView(up1.at(), FAR)) || (up1.d != null && Math.abs(depthNow() - up1.d) > Math.max(5, up1.d * 0.35))) away();
 }
 $('slipGo').onclick = () => {
@@ -86,18 +89,20 @@ box.addEventListener('pointerdown', e => {
   drag = null;
   if (e.target.closest('#slipMore') && $('slipMore').firstElementChild.scrollHeight > $('slipMore').firstElementChild.clientHeight + 2)
     return;
-  box.at = { x: e.clientY, id: e.pointerId, lx: e.clientY, lt: e.timeStamp, v: 0 };
+  // take it from where it is, even on its way up. It never leaves while you hold it
+  const y = new DOMMatrix(getComputedStyle(box).transform).m42;
+  box.at = { x: e.clientY - y, sx: e.clientY, id: e.pointerId, lx: e.clientY, lt: e.timeStamp, v: 0 };
+  clearTimeout(slipT);
 });
-box.addEventListener('pointermove', e => {
+addEventListener('pointermove', e => {
   const a = box.at;
   if (!a || a.id != e.pointerId) return;
   const dx = e.clientY - a.x;
-  if (!drag && Math.abs(dx) < 9) return;
-  if (!drag) {
+  if (!drag && Math.abs(e.clientY - a.sx) > 9) {
     drag = 1;
     box.setPointerCapture(e.pointerId);
-    box.classList.add('held');
   }
+  box.classList.add('held');
   a.v = mix(a.v, (e.clientY - a.lx) / Math.max(e.timeStamp - a.lt, 1), 0.5);
   a.lx = e.clientY;
   a.lt = e.timeStamp;
@@ -106,18 +111,24 @@ box.addEventListener('pointermove', e => {
 }); // it rose from below, so you push it back down
 const drop = e => {
   const a = box.at;
+  if (!a || a.id != e.pointerId) return;
   box.at = null;
-  if (!a || !drag) return;
   box.classList.remove('held');
   box.style.opacity = '';
-  if (e.type == 'pointerup' && (e.clientY - a.x > 48 || a.v > 0.4)) {
+  const y = e.clientY - a.x,
+    v = e.timeStamp - a.lt > 90 ? 0 : a.v; // stop before you let go, and it is no longer a flick
+  if (drag && e.type == 'pointerup' && (y > 48 || v > 0.4)) {
     away();
     box.classList.remove('gone');
-  } else box.style.transform = '';
+    box.style.transform = `translateY(${y + (calm ? 0 : clamp(v * 90, 24, 160))}px)`; // on down, about as fast as you pushed it
+  } else {
+    box.style.transform = '';
+    if (!box.classList.contains('open')) slipT = setTimeout(away, 5000);
+  }
   setTimeout(() => (drag = null), 0);
 };
-box.addEventListener('pointerup', drop);
-box.addEventListener('pointercancel', drop);
+addEventListener('pointerup', drop);
+addEventListener('pointercancel', drop);
 // what is worth pointing out, and how close you must be to notice it
 const WATCH = [
   ['hunt', () => ball, 22, () => raid > 0.6],

@@ -1,5 +1,5 @@
-// node test/ui.js desk|phone a|b|c|d|e|g|h, or desk m : one part of the checks, stepping the clock by hand
-// a, b, c: controls, depth, log. h: diver or submarine below 40 m, pause and speed, notes, pressure, sound. g: the guide is smooth, never hangs, and corals show from afar. d: warnings, guide to the bottom and back. e: gestures, leaving the page. m: letting go never lifts you
+// node test/ui.js desk|phone a|b|c|d|e|f|g|h, or desk m : one part of the checks, stepping the clock by hand
+// a, b, c: controls, depth, log. h: diver or submarine below 40 m, pause and speed, notes, pressure, sound. g: the guide is smooth, never hangs, and corals show from afar. d: warnings, guide to the bottom and back. e: gestures, leaving the page. f: fingers. m: letting go never lifts you
 const { chromium } = require('playwright'),
   http = require('http'),
   fs = require('fs');
@@ -1110,6 +1110,140 @@ const ok = (n, v, x = '') => {
     await p.keyboard.press('i');
     await p.waitForTimeout(300);
     ok('I tells about this depth', await E(() => document.querySelector('#slip').classList.contains('open')));
+  }
+  if (part == 'f') {
+    // fingers: real touches, so capture, cancel and timing are the browser's own
+    const c = await p.context().newCDPSession(p),
+      cx = ph ? 195 : 550,
+      cy = ph ? 330 : 300,
+      T = async (type, ...at) => {
+        await c.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y, id]) => ({ x, y, id })) });
+        if (type == 'touchMove') await p.waitForTimeout(40); // moves arrive with the next frame
+      },
+      F = n => E(n => stepFrames(n), n),
+      near = (a, b, e) => Math.abs(a - b) < e;
+    await E(() => {
+      Dive.away();
+      lead(false);
+      Dive.me.p.set(0, -14, 24);
+      Dive.me.v.set(0, 0, 0);
+      window.named = 0;
+      window.touch = () => named++;
+      stepFrames(2);
+    });
+    // two fingers
+    await T('touchStart', [cx - 40, cy, 0]);
+    await T('touchStart', [cx - 40, cy, 0], [cx + 40, cy, 1]);
+    await T('touchMove', [cx - 56, cy, 0], [cx + 56, cy, 1]);
+    await F(1);
+    const z = await E(() => zoom);
+    ok('the view keeps up with a pinch', near(z, 1.4, 0.02), z.toFixed(2));
+    await T('touchStart', [cx - 56, cy, 0], [cx + 56, cy, 1], [cx, cy + 90, 2]);
+    await T('touchEnd', [cx - 56, cy, 0]); // the ones listed here are the ones that lift
+    await T('touchMove', [cx + 57, cy, 1], [cx, cy + 90, 2]);
+    await F(1);
+    const z2 = await E(() => zoom);
+    ok('swapping fingers does not make it jump', near(z2, z, 0.06), z2.toFixed(2));
+    await E(() => (follow = null));
+    await T('touchMove', [cx + 170, cy - 190, 1], [cx - 170, cy + 290, 2]);
+    await F(1);
+    const [z3, top] = await E(() => [zoom, most()]);
+    ok('past the closest it gives a little', z3 > top * 1.02 && z3 < top * 1.5, z3.toFixed(2) + ' of ' + top.toFixed(2));
+    await T('touchEnd', [cx - 170, cy + 290, 2]);
+    const y0 = await E(() => {
+      follow = null;
+      return Dive.me.yaw;
+    });
+    await T('touchMove', [cx + 110, cy - 190, 1]);
+    const y1 = await E(() => Dive.me.yaw);
+    ok('the finger left on the glass still looks round', Math.abs(y1 - y0) > 0.02, (y1 - y0).toFixed(3));
+    await p.waitForTimeout(700);
+    await F(20);
+    ok('and does not set you swimming', await E(() => !press.swim));
+    await T('touchEnd');
+    await F(60);
+    ok('let go and it settles inside the limit', await E(() => zoom <= most() * 1.01));
+    ok('none of that named an animal', (await E(() => named)) == 0);
+    await E(() => {
+      want = zoom = 1;
+      lens();
+    });
+    // one finger
+    await T('touchStart', [cx, cy, 0]);
+    await p.waitForTimeout(340);
+    await F(1);
+    await T('touchEnd');
+    ok('a slow tap still names what you touch', (await E(() => named)) == 1);
+    await E(() => (me.vy = 2));
+    await T('touchStart', [cx, cy, 0]);
+    await T('touchEnd');
+    ok('a touch that stops a glide only stops it', (await E(() => named)) == 1 && (await E(() => me.vy)) == 0);
+    await T('touchStart', [cx, cy, 0]);
+    for (let i = 1; i < 4; i++) await T('touchMove', [cx + i * 50, cy, 0]);
+    await T('touchEnd');
+    const v = await E(() => me.vy);
+    ok('a flick glides, and never spins you', v > 0.1 && v <= 6, v.toFixed(1) + ' rad/s');
+    for (const [n, f] of [
+      ['look away from the window', () => dispatchEvent(new Event('blur'))],
+      ['open the log', () => Dive.openLog()]
+    ]) {
+      await E(() => (me.vy = 0));
+      await T('touchStart', [cx, cy, 0]);
+      await p.waitForTimeout(320);
+      await F(2);
+      const s0 = await E(() => press.swim);
+      await E(f);
+      await F(2);
+      ok(n + ' and you stop swimming', s0 && (await E(() => !press.swim && press.id == null)));
+      await T('touchEnd');
+    }
+    await E(() => document.querySelector('#book').close());
+    await p.waitForTimeout(400);
+    // the note
+    const note = () =>
+        E(() => {
+          slip({ t: 'A note', m: 'More.' }, 1);
+        }),
+      top0 = async () => (await box('#slipGo')).y;
+    await note();
+    await p.waitForTimeout(600);
+    const b = await box('#slipGo'),
+      bx = b.x + b.width / 2,
+      by = b.y + 14;
+    await T('touchStart', [bx, by, 0]);
+    await T('touchMove', [bx, by + 6, 0]);
+    const d1 = (await top0()) - b.y;
+    ok('the note moves with the finger from the first pixel', near(d1, 6, 1.5), d1.toFixed(1));
+    await T('touchMove', [bx, by + 34, 0]);
+    await p.waitForTimeout(150);
+    await T('touchEnd');
+    await p.waitForTimeout(500);
+    ok('push, stop, let go: it comes back', (await p.isVisible('#slip')) && near(await top0(), b.y, 1));
+    await T('touchStart', [bx, by, 0]);
+    await T('touchMove', [bx, by + 20, 0]);
+    await p.waitForTimeout(5600);
+    ok('it never leaves while you hold it', await E(() => !!up1));
+    await T('touchMove', [bx, by + 60, 0]);
+    const d2 = await top0();
+    await T('touchEnd');
+    await p.waitForTimeout(90);
+    const d3 = await top0();
+    ok('pushed away, it goes on down', d3 > d2, (d3 - d2).toFixed(1));
+    await p.waitForTimeout(400);
+    ok('and is gone', !(await p.isVisible('#slip')));
+    await note();
+    const d4 = (await top0()) - b.y;
+    ok('the next one rises from its own place', near(d4, 18, 6), d4.toFixed(1));
+    await p.waitForTimeout(600);
+    await p.mouse.move(bx, by);
+    await p.mouse.down();
+    await p.mouse.move(bx, by - 200);
+    await p.mouse.up();
+    await p.mouse.move(bx, by);
+    await p.mouse.move(bx, by + 30);
+    await p.waitForTimeout(500);
+    const d5 = (await top0()) - b.y;
+    ok('a mouse let go elsewhere has let go', near(d5, 0, 1), d5.toFixed(1));
   }
   if (part == 'm') {
     const r = await E(() =>
