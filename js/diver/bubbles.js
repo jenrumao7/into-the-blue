@@ -46,12 +46,13 @@ const NB = small ? 380 : 900,
   const p = air.geometry.attributes.k.array;
   for (let i = 0; i < NB; i++) p[i * 2] = 0;
 }
-const bub = Array.from({ length: NB }, () => ({ p: V(0, 0, 0), v: 0, r: 0, w: rnd() * 9 }));
+const bub = Array.from({ length: NB }, () => ({ p: V(0, 0, 0), v: 0, r: 0, w: rnd() * 9, out: V(0, 0, 0) }));
 let nb = 0;
 function puff(big) {
   const b = bub[(nb = (nb + 1) % NB)],
     side = rnd() < 0.5 ? -1 : 1,
     wide = Math.min(1, cam.aspect * 0.75);
+  b.out.set(0, 0, 0);
   b.r = 0.0007 + Math.pow(rnd(), 3) * 0.0045 + (rnd() < 0.05 ? 0.004 + rnd() * 0.007 : 0);
   if (big) {
     b.p
@@ -62,11 +63,15 @@ function puff(big) {
     b.v = 0.15 + rnd() * 0.2;
     return;
   }
+  // a breath leaves at the mouth and slips past your cheeks: in from the sides of your sight, then up.
+  // level with the head wherever you look, or it would seem to come out of the reef
+  const ahead = 0.3 + rnd() * 0.2,
+    brim = ahead * Math.tan((cam.fov * Math.PI) / 360) * zoom * cam.aspect;
   b.p
     .copy(eye)
-    .addScaledVector(right, side * (0.15 + Math.pow(rnd(), 1.5) * 0.22) * wide)
-    .addScaledVector(fwd, 0.3 + rnd() * 0.22)
-    .add(w1.set(0, -0.3 - rnd() * 0.1, 0));
+    .addScaledVector(right, side * brim * (1 + rnd() * 0.12))
+    .add(w1.set(-Math.sin(me.yaw) * ahead, -0.02 - rnd() * 0.1, -Math.cos(me.yaw) * ahead));
+  b.out.copy(right).multiplyScalar(-side * brim * (0.4 + rnd() * 1.4));
   b.v = 0.1;
 }
 const burst = n => {
@@ -79,6 +84,8 @@ function rise(dt, T) {
     if (b.r > 0) {
       b.v = Math.min(b.v + dt * 1.6, 0.17 + Math.min(b.r * 55, 0.2));
       b.p.y += b.v * dt;
+      b.p.addScaledVector(b.out, dt);
+      b.out.multiplyScalar(Math.exp(-dt * 4));
       const z = 0.06 + b.r * 9;
       b.p.x += (Math.sin(T * 7 + b.w) * z + me.v.x * 0.35 + U.uFlow.value.x) * dt;
       b.p.z += (Math.cos(T * 6 + b.w * 2) * z + me.v.z * 0.35 + U.uFlow.value.z) * dt;

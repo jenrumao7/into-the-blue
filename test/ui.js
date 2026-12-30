@@ -362,6 +362,19 @@ const ok = (n, v, x = '') => {
       return [off.length, Math.max(...off)];
     });
     ok('starfish and slugs sit on the rock, not in it', sit[0] > 8 && sit[1] < 0.35, JSON.stringify(sit));
+    const breathAt = await E(() => {
+      const was = [Dive.me.yaw, Dive.me.pitch];
+      Dive.me.pitch = -1.2;
+      Dive.step(0.05);
+      let low = 0;
+      for (let i = 0; i < 60; i++) {
+        puff();
+        low = Math.max(low, eye.y - bub[nb].p.y);
+      }
+      [Dive.me.yaw, Dive.me.pitch] = was;
+      return low;
+    });
+    ok('looking down, your breath leaves at your mouth and not from the reef', breathAt < 0.15, breathAt.toFixed(2) + ' m below the eyes');
     const named = await E(() => {
       const el = document.querySelector('#name'),
         o = { p: Dive.me.p.clone(), s: 0.2 },
