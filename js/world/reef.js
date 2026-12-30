@@ -65,6 +65,27 @@ const HOLE = [-34, 35, 7.6, -44],
 
 const MOUNDS = HEADS.concat(TOWERS);
 
+// old coral heads grown into each other: rounded knobs with gaps between, 0 in a gap to 1 on a crown
+const knobs = (x, z) => {
+  const i = Math.floor(x),
+    j = Math.floor(z);
+  let a = 9,
+    b = 9,
+    tall = 0;
+  for (let m = -1; m < 2; m++)
+    for (let n = -1; n < 2; n++) {
+      const X = i + m + 0.15 + h2(i + m, j + n) * 0.7 - x,
+        Z = j + n + 0.15 + h2(i + m + 71, j + n + 13) * 0.7 - z,
+        d = Math.sqrt(X * X + Z * Z);
+      if (d < a) {
+        b = a;
+        a = d;
+        tall = h2(i + m + 5, j + n + 37);
+      } else if (d < b) b = d;
+    }
+  return smooth(0, 0.34, b - a) * (0.25 + 0.75 * tall) * Math.sqrt(Math.max(0, 1 - a * a * 0.9));
+};
+
 // Height of the bottom, and how much of it is rock (1) or sand (0)
 function bed(x, z) {
   // spurs of reef with sand grooves running up between them
@@ -95,11 +116,25 @@ function bed(x, z) {
   const top = -2.7 + (fbm(x * 0.13, z * 0.13) - 0.5) * 2.6;
   y = mix(y, top, Math.pow(t, 0.8));
   let rock = smooth(0.02, 0.09, t);
+  if (t > 0.02) {
+    // the reef front: buttresses, then heads the size of a car, then of a chair, stepped into ledges
+    const w = (vn(x * 0.45, z * 0.45) - 0.5) * 1.6,
+      k = smooth(0.02, 0.3, t),
+      s = 1.7;
+    y +=
+      k *
+      ((knobs(x * 0.23 + w * 0.3, z * 0.2) - 0.35) * 3 * (1 - 0.55 * smooth(0.75, 1, t)) +
+        (knobs(x * 0.62 + 7 + w * 0.5, z * 0.62) - 0.35) * 0.95);
+    const l = y / s + vn(x * 0.16 + 40, z * 0.16) * 1.5,
+      f = l - Math.floor(l);
+    y += k * (1 - smooth(0.7, 0.95, t)) * 0.75 * s * (smooth(0.28, 0.72, f) - f);
+  }
   const groove = smooth(-0.45, -0.9, spur) * smooth(-40, -22, z);
   y -= groove * t * 3.2;
   rock *= 1 - groove * 0.95;
   rock = Math.max(rock, smooth(0.08, 0.25, step), smooth(0.1, 0.45, knoll), smooth(49, 53, W) * off, smooth(52, 55, E) * off);
   for (const [a, b, r, h] of MOUNDS) {
+    if (Math.abs(x - a) > r * 2.2 || Math.abs(z - b) > r * 2.2) continue; // most are nowhere near, and this runs a million times
     const D = Math.hypot(x - a, z - b);
     if (D > r * 2.2) continue;
     const X = (x - a) / (D + 0.3),
@@ -372,7 +407,7 @@ function plantReef(few) {
   }
   // carpet of small growth between the big colonies
   const tiny = ['cauliflower', 'finger', 'crust', 'leather', 'honeycomb', 'millepora', 'acropora', 'nest', 'maze'];
-  for (let i = 0; i < (few ? 11000 : 19000); i++) {
+  for (let i = 0; i < (few ? 7000 : 11000); i++) {
     let x = (rnd() - 0.5) * 100,
       z = -28 + rnd() * 30;
     if (i % 5 > 2) {
@@ -552,6 +587,71 @@ function plantReef(few) {
         if (bed(x, z)[1] > 0.7 && slope(x, z).y > 0.3) add(id, x, z, s, 0.08);
       }
     }
+    // then every gap that is left: find bare rock, largest corals first, and grow what suits the slope there
+    const CELL = 1.7,
+      taken = new Map(),
+      key = (x, y, z) => (Math.floor(x / CELL) + 99) * 4e4 + (Math.floor(y / CELL) + 99) * 200 + Math.floor(z / CELL) + 99,
+      take = (p, s) => {
+        const k = key(p.x, p.y, p.z);
+        taken.has(k) || taken.set(k, []);
+        taken.get(k).push([p.x, p.y, p.z, s]);
+      },
+      free = (x, y, z, s) => {
+        for (let i = -1; i < 2; i++)
+          for (let j = -1; j < 2; j++)
+            for (let k = -1; k < 2; k++)
+              for (const o of taken.get(key(x + i * CELL, y + j * CELL, z + k * CELL)) || [])
+                if (o[3] > s * 0.45 && (o[0] - x) ** 2 + (o[1] - y) ** 2 + (o[2] - z) ** 2 < ((o[3] + s) * 0.33) ** 2) return false; // a big one grows over the small fry
+        return true;
+      },
+      TOP = ['staghorn', 'acropora', 'table', 'millepora', 'cauliflower', 'staghorn', 'finger', 'acropora', 'nest'],
+      WALL = ['whorl', 'scroll', 'crust', 'millepora', 'cauliflower', 'scroll', 'finger', 'whorl', 'maze'];
+    for (const id in all) for (const o of all[id]) take(o.p, o.s);
+    // the rock is measured once on a grid and searched there; asking bed() each time doubled the wait to dive
+    const G = 0.27,
+      W = Math.ceil(106 / G),
+      lie = Array.from({ length: W * W }, (_, i) => bed((i % W) * G - 53, ((i / W) | 0) * G - 53)),
+      at = (x, z, k) => {
+        const u = (x + 53) / G,
+          v = (z + 53) / G,
+          i = Math.floor(u),
+          j = Math.floor(v),
+          n = i + j * W;
+        return mix(mix(lie[n][k], lie[n + 1][k], u - i), mix(lie[n + W][k], lie[n + W + 1][k], u - i), v - j);
+      },
+      level = (x, z) => 0.7 / Math.hypot(at(x + 0.35, z, 0) - at(x - 0.35, z, 0), 0.7, at(x, z + 0.35, 0) - at(x, z - 0.35, 0)); // slope().y
+    // size, spread, and how closely the rock is searched
+    for (const [size, more, step] of few
+      ? [
+          [0.7, 0.7, 0.9],
+          [0.4, 0.35, 0.55]
+        ]
+      : [
+          [0.7, 0.7, 0.8],
+          [0.38, 0.35, 0.4],
+          [0.2, 0.18, 0.3]
+        ])
+      for (let i = -52; i < 52; i += step)
+        for (let j = -30; j < 44; j += step) {
+          const x0 = i + roll() * step,
+            z0 = j + roll() * step,
+            rock = at(x0, z0, 1);
+          if (at(x0, z0, 0) < -26 || rock < 0.05) continue;
+          const up = level(x0, z0),
+            hold = up < 0.75 ? 0.05 : 0.6; // sand slides off anything steep, so that is rock too
+          if (rock < hold) continue;
+          for (let k = Math.min(4, 1 / up); k > 0; k--) {
+            const x = x0 + (roll() - 0.5) * step,
+              z = z0 + (roll() - 0.5) * step,
+              y = at(x, z, 0),
+              s = size + roll() * more;
+            if (!free(x, y, z, s) || at(x, z, 1) < hold) continue;
+            const kinds = level(x, z) > 0.5 ? TOP : WALL,
+              patch = h2(Math.floor(x / 2.4 + vn(x * 0.7, z * 0.7)), Math.floor(z / 2.4 + vn(x * 0.7 + 9, z * 0.7)));
+            add(kinds[((roll() < 0.8 ? patch : roll()) * kinds.length) | 0], x, z, s, 0.08);
+            take({ x, y, z }, s);
+          }
+        }
     roll = rnd;
   }
   for (const id in all)
